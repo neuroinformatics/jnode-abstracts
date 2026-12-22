@@ -1,6 +1,10 @@
-// Keep @types/node on the 24.x line to match the Node.js version used for
-// the build and deployment. Its "latest" dist-tag points at a newer major
-// line (26.x), so the default target would propose a major upgrade.
+// Keep @types/node on the 26.x line to match the Node.js version used for
+// the build and deployment, as its "latest" dist-tag moves on to newer major
+// lines.
+// Keep sass-embedded on the 1.x line, as the peer dependency of Vite does not
+// allow 2.x yet and npm fails to resolve the dependencies with it.
+const MINOR_ONLY = ['@types/node', 'sass-embedded'];
+
 export default {
-  target: (name) => (name === '@types/node' ? 'minor' : 'latest'),
+  target: (name) => (MINOR_ONLY.includes(name) ? 'minor' : 'latest'),
 };
