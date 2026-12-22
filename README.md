@@ -20,7 +20,7 @@ follows the design of GCA-Web and took over its data.
 ## Requirements
 
 - JDK 17 or later
-- Node.js 24 and npm for frontend development. The Maven build downloads its own Node.js, so building the jar needs
+- Node.js 26 and npm for frontend development. The Maven build downloads its own Node.js, so building the jar needs
   only the JDK.
 - MariaDB or MySQL for production and for development with real data
 
