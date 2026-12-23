@@ -4,7 +4,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,12 +25,10 @@ import jp.neuroinf.abstracts.entity.Figure;
 import jp.neuroinf.abstracts.form.FigureUpdateForm;
 import jp.neuroinf.abstracts.form.FigureUploadForm;
 import jp.neuroinf.abstracts.repository.FigureRepository;
+import jp.neuroinf.abstracts.utility.ImageUtility;
 
 @Service
 public class FigureService {
-
-  private static final List<String> ALLOWED_CONTENT_TYPES = List.of(
-      MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_GIF_VALUE);
 
   private final FigureRepository figureRepository;
   private final AbstractService abstractService;
@@ -90,9 +87,7 @@ public class FigureService {
           String.format("Up to %d figures are allowed", abstract_.getConference().getAbstractMaxFigures()));
     }
     final MultipartFile file = form.getFile();
-    if (file.isEmpty() || !ALLOWED_CONTENT_TYPES.contains(file.getContentType())) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only JPEG, PNG or GIF images are allowed");
-    }
+    ImageUtility.requireImage(file);
     final Figure figure = new Figure();
     figure.setCaption(form.getCaption().strip());
     figure.setPosition(abstract_.getFigures().stream().mapToInt(Figure::getPosition).max().orElse(-1) + 1);

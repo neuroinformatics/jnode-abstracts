@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.transaction.Transactional;
@@ -38,6 +39,7 @@ import jp.neuroinf.abstracts.form.ConferenceUpdateInfoForm;
 import jp.neuroinf.abstracts.form.ConferenceUpdateOwnersForm;
 import jp.neuroinf.abstracts.form.ConferenceUpdateScheduleForm;
 import jp.neuroinf.abstracts.repository.ConferenceRepository;
+import jp.neuroinf.abstracts.utility.ImageUtility;
 
 @Service
 public class ConferenceService {
@@ -72,13 +74,17 @@ public class ConferenceService {
   public List<ConferenceSimpleDto> getConferenceList(AccountDetails user) {
     Account account = this.permissionService.findAccount(user);
     List<Conference> conferences = this.conferenceRepository.getConferences();
-    return conferences.stream().map(c -> ConferenceSimpleDto.of(c, account)).toList();
+    return conferences.stream().filter(c -> this.permissionService.isConferenceReadable(c, account))
+        .map(c -> ConferenceSimpleDto.of(c, account)).toList();
   }
 
   @Transactional
   public ConferenceDto getConference(AccountDetails user, String uuid) throws ResponseStatusException {
     Account account = this.permissionService.findAccount(user);
     Conference conference = requireConference(uuid);
+    if (!this.permissionService.isConferenceReadable(conference, account)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, RESPONSE_MESSAGE_NO_CONFERENCE_DATA);
+    }
     return ConferenceDto.of(conference, account, this.permissionService.isConferenceManager(conference, account));
   }
 
@@ -162,6 +168,11 @@ public class ConferenceService {
         .anyMatch(c -> !c.getUuid().equals(conference.getUuid()));
     if (isShortNameTaken) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This short name is already taken");
+    }
+    for (MultipartFile file : new MultipartFile[]{form.getLogoFile(), form.getThumbnailFile()}) {
+      if (file != null && !file.isEmpty()) {
+        ImageUtility.requireImage(file);
+      }
     }
     conference.setIsOpen(form.getIsOpen());
     conference.setIsPublished(form.getIsPublished());

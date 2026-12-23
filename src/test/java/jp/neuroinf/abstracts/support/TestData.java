@@ -29,6 +29,9 @@ public class TestData {
 
   public static final String ADMIN_MAIL = "admin@example.com";
 
+  // the signature is enough to be taken for an image
+  public static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+
   private final AccountRepository accountRepository;
   private final ConferenceRepository conferenceRepository;
   private final AbstractRepository abstractRepository;

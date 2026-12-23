@@ -4,6 +4,7 @@ import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
 
 import jp.neuroinf.abstracts.component.LoginAttemptLimiter;
 
@@ -31,11 +32,15 @@ public class LoginPolicyAuthenticationProvider implements AuthenticationProvider
     if (this.appProperties.getReadOnly() && !this.appProperties.getAdmins().contains(username)) {
       throw new LoginRestrictedException();
     }
-    if (this.loginAttemptLimiter.isBlocked(username)) {
+    if (this.loginAttemptLimiter.isBlocked(username, clientAddress(authentication))) {
       throw new LoginBlockedException();
     }
     // leave the authentication to the next provider
     return null;
+  }
+
+  private static String clientAddress(Authentication authentication) {
+    return authentication.getDetails() instanceof WebAuthenticationDetails details ? details.getRemoteAddress() : null;
   }
 
   @Override

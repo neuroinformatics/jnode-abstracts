@@ -18,4 +18,9 @@ public interface AbstractRepository extends JpaRepository<Abstract, String> {
       + " ORDER BY c.startDate DESC, a.ctime DESC")
   List<Abstract> findByOwner(@Param("accountUuid") String accountUuid);
 
+  @Query("SELECT COUNT(a) > 0 FROM Abstract a JOIN a.abstractOwners o WHERE a.conference.uuid = :conferenceUuid"
+      + " AND o.owner.uuid = :accountUuid")
+  boolean existsByConferenceAndOwner(@Param("conferenceUuid") String conferenceUuid,
+      @Param("accountUuid") String accountUuid);
+
 }

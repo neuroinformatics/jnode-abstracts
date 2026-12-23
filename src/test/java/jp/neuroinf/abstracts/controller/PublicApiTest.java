@@ -97,6 +97,32 @@ class PublicApiTest {
   }
 
   @Test
+  void conferencesInPreparationAreShownToInvolvedUsersOnly() throws Exception {
+    Account owner = this.testData.account("chair@example.com");
+    Account author = this.testData.account("author@example.com");
+    Account other = this.testData.account("other@example.com");
+    Conference conference = this.testData.conference("PREPARED", owner);
+    conference.setIsOpen(false);
+    conference.setIsActive(false);
+    conference.setIsPublished(false);
+    this.conferenceRepository.saveAndFlush(conference);
+    this.testData.abstract_(conference, author, AbstractState.SUBMITTED);
+    String uuid = conference.getUuid();
+    this.mockMvc.perform(get("/api/conferences/{uuid}", uuid)).andExpect(status().isNotFound());
+    this.mockMvc.perform(get("/api/conferences")).andExpect(content().string(not(containsString(uuid))));
+    this.mockMvc.perform(get("/api/conferences/{uuid}", uuid).with(login(other))).andExpect(status().isNotFound());
+    for (Account account : List.of(owner, author, this.testData.admin())) {
+      this.mockMvc.perform(get("/api/conferences/{uuid}", uuid).with(login(account))).andExpect(status().isOk());
+      this.mockMvc.perform(get("/api/conferences").with(login(account)))
+          .andExpect(content().string(containsString(uuid)));
+    }
+    // open for submission, but not published yet
+    conference.setIsOpen(true);
+    this.conferenceRepository.saveAndFlush(conference);
+    this.mockMvc.perform(get("/api/conferences/{uuid}", uuid)).andExpect(status().isOk());
+  }
+
+  @Test
   void abstractsOfUnpublishedConferencesAreHidden() throws Exception {
     Account owner = this.testData.account("chair@example.com");
     Conference conference = this.testData.conference("UNPUBLISHED", owner);

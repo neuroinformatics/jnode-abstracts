@@ -99,6 +99,13 @@ class AuthenticationApiTest {
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.message").value("Too many failed logins. Please try again later."))
         .andExpect(unauthenticated());
+    // from elsewhere the user can still log in
+    this.mockMvc.perform(post("/api/login").param("username", "guessed@example.com").param("password", "password")
+        .with(request -> {
+          request.setRemoteAddr("192.0.2.1");
+          return request;
+        }).with(csrf()))
+        .andExpect(status().isOk());
     this.mockMvc.perform(post("/api/login").param("username", "other@example.com").param("password", "password")
         .with(csrf()))
         .andExpect(status().isOk());

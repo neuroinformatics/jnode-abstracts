@@ -1,0 +1,12 @@
+Dear [#th:block th:utext="${firstName}" /],
+
+You recently requested to change the email address of your account for our abstract submission system to this address.
+
+Please visit the link below to confirm it. Your account keeps the previous address until then. This link is only valid for the next 24 hours.
+
+[#th:block th:utext="${confirmUrl}" /]
+
+If you did not request this, please ignore this message.
+
+Thank you,
+[#th:block th:utext="${appMailFromName}" /]

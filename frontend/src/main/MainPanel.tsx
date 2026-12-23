@@ -14,6 +14,7 @@ import DashboardConferenceCreatePanel from '../features/conference/DashboardConf
 import DashboardConferenceRouterPanel from '../features/conference/DashboardConferenceRouterPanel';
 import ChangeEmailPanel from '../features/user/ChangeEmailPanel';
 import ChangePasswordPanel from '../features/user/ChangePasswordPanel';
+import ConfirmEmailPanel from '../features/user/ConfirmEmailPanel';
 import ForgotPasswordPanel from '../features/user/ForgotPasswordPanel';
 import LoginPanel from '../features/user/LoginPanel';
 import LogoutPanel from '../features/user/LogoutPanel';
@@ -33,6 +34,7 @@ const MainPanel: React.FC = () => {
         <Route path="resetpassword" element={<ResetPasswordPanel />} />
         <Route path="password" element={<ChangePasswordPanel />} />
         <Route path="email" element={<ChangeEmailPanel />} />
+        <Route path="confirmemail" element={<ConfirmEmailPanel />} />
         <Route path="about" element={<AboutPanel />} />
         <Route path="contact" element={<ContactPanel />} />
         <Route path="conferences" element={<ConferenceListPanel />} />

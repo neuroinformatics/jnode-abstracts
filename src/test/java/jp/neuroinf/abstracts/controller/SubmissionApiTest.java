@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.File;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -226,7 +228,7 @@ class SubmissionApiTest {
   @Test
   void figuresAreUploadedUpToTheLimit() throws Exception {
     String uuid = create(content("Title", "Text"));
-    MockMultipartFile png = new MockMultipartFile("file", "fig.png", "image/png", new byte[]{1, 2, 3});
+    MockMultipartFile png = new MockMultipartFile("file", "fig.png", "image/png", TestData.PNG);
     String body = this.mockMvc.perform(multipart("/api/abstracts/{uuid}/figures", uuid).file(png)
         .param("caption", "First figure")
         .with(login(this.author)).with(csrf()))
@@ -253,12 +255,31 @@ class SubmissionApiTest {
   }
 
   @Test
+  void contentIsLimited() throws Exception {
+    for (String list : List.of("authors", "affiliations", "references")) {
+      for (int size : new int[]{500, 501}) {
+        Map<String, Object> content = new HashMap<>(content("Title", "Text"));
+        content.put("authors", List.of(Map.of("lastName", "Author")));
+        content.put(list, Collections.nCopies(size, Map.of()));
+        this.mockMvc.perform(post("/api/conferences/{uuid}/abstracts", this.conference.getUuid())
+            .contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(content))
+            .with(login(this.author)).with(csrf()))
+            .andExpect(size == 500 ? status().isOk() : status().isBadRequest());
+      }
+    }
+  }
+
+  @Test
   void figuresMustBeImages() throws Exception {
     String uuid = create(content("Title", "Text"));
-    MockMultipartFile pdf = new MockMultipartFile("file", "fig.pdf", "application/pdf", new byte[]{1});
-    this.mockMvc.perform(multipart("/api/abstracts/{uuid}/figures", uuid).file(pdf).param("caption", "PDF")
-        .with(login(this.author)).with(csrf()))
-        .andExpect(status().isBadRequest());
+    for (MockMultipartFile file : List.of(
+        new MockMultipartFile("file", "fig.pdf", "application/pdf", new byte[]{1}),
+        new MockMultipartFile("file", "fig.png", "image/png", "<html></html>".getBytes()),
+        new MockMultipartFile("file", "fig.png", "image/png", new byte[0]))) {
+      this.mockMvc.perform(multipart("/api/abstracts/{uuid}/figures", uuid).file(file).param("caption", "Other")
+          .with(login(this.author)).with(csrf()))
+          .andExpect(status().isBadRequest());
+    }
   }
 
   @Test

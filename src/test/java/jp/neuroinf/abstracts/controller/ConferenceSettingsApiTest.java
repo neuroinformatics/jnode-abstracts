@@ -107,7 +107,7 @@ class ConferenceSettingsApiTest {
 
   @Test
   void generalSettingsUploadAndRemoveLogo() throws Exception {
-    MockMultipartFile logo = new MockMultipartFile("logoFile", "logo.png", "image/png", new byte[]{1, 2, 3});
+    MockMultipartFile logo = new MockMultipartFile("logoFile", "logo.png", "image/png", TestData.PNG);
     this.mockMvc.perform(general("With logo").file(logo).with(login(this.owner)).with(csrf()))
         .andExpect(status().isOk());
     JsonNode saved = retrieve();
@@ -121,6 +121,17 @@ class ConferenceSettingsApiTest {
     // remove the logo
     this.mockMvc.perform(general("No logo").with(login(this.owner)).with(csrf()))
         .andExpect(status().isOk());
+    this.mockMvc.perform(get("/api/conferences/{uuid}", this.conference.getUuid()))
+        .andExpect(jsonPath("$.banners.length()").value(0));
+  }
+
+  @Test
+  void bannersMustBeImages() throws Exception {
+    for (String name : new String[]{"logoFile", "thumbnailFile"}) {
+      MockMultipartFile html = new MockMultipartFile(name, "logo.png", "image/png", "<html></html>".getBytes());
+      this.mockMvc.perform(general("Other file").file(html).with(login(this.owner)).with(csrf()))
+          .andExpect(status().isBadRequest());
+    }
     this.mockMvc.perform(get("/api/conferences/{uuid}", this.conference.getUuid()))
         .andExpect(jsonPath("$.banners.length()").value(0));
   }
