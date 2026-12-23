@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@Import(TestData.class)
+@Import({TestData.class, SynchronousTasks.class})
 @TestPropertySource(properties = {
     "spring.datasource.url=jdbc:h2:mem:abstracts-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
     "spring.datasource.username=sa",

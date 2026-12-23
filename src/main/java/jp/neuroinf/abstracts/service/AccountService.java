@@ -8,6 +8,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -20,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.transaction.Transactional;
 import jp.neuroinf.abstracts.component.EmailTemplateSender;
+import jp.neuroinf.abstracts.component.MailLimiter;
 import jp.neuroinf.abstracts.component.TimestampSigner;
 import jp.neuroinf.abstracts.core.AccountDetails;
 import jp.neuroinf.abstracts.core.AppProperties;
@@ -42,6 +47,8 @@ import jp.neuroinf.abstracts.utility.PasswordGenerator.PasswordGeneratorBuilder;
 @Service
 public class AccountService implements UserDetailsService {
 
+  private static final Logger LOGGER = LoggerFactory.getLogger(AccountService.class);
+
   private static final String RESPONSE_MESSAGE_MAIL_TAKEN = "This email is already taken. Try another email.";
   private static final String RESPONSE_MESSAGE_INVALID_TOKEN = "Token is invalid or already expired";
   private static final String RESET_TOKEN_SEPARATOR = ":";
@@ -51,6 +58,8 @@ public class AccountService implements UserDetailsService {
   private final PasswordEncoder passwordEncoder;
   private final TimestampSigner timestampSigner;
   private final EmailTemplateSender emailTemplateSender;
+  private final MailLimiter mailLimiter;
+  private final TaskExecutor taskExecutor;
   private final PermissionService permissionService;
   private final AppProperties appProperties;
 
@@ -59,12 +68,16 @@ public class AccountService implements UserDetailsService {
       PasswordEncoder passwordEncoder,
       TimestampSigner timestampSigner,
       EmailTemplateSender emailTemplateSender,
+      MailLimiter mailLimiter,
+      @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
       PermissionService permissionService,
       AppProperties appProperties) {
     this.accountRepository = accountRepository;
     this.passwordEncoder = passwordEncoder;
     this.timestampSigner = timestampSigner;
     this.emailTemplateSender = emailTemplateSender;
+    this.mailLimiter = mailLimiter;
+    this.taskExecutor = taskExecutor;
     this.permissionService = permissionService;
     this.appProperties = appProperties;
   }
@@ -93,25 +106,34 @@ public class AccountService implements UserDetailsService {
   }
 
   /**
-   * Mails a link to set a new password. The answer is the same whether the account exists or not, so that it does
-   * not tell which addresses have accounts.
+   * Mails a link to set a new password. The answer is the same whether the account exists or not, and does not wait
+   * for the mail, so that neither the answer nor its time tells which addresses have accounts.
    */
   public RestSuccessResponseBody requestPasswordReset(UsersRequestPasswordResetForm form)
       throws ResponseStatusException {
     final String email = form.getEmail();
     requireLoginAllowed(email);
-    final Account account = this.accountRepository.findFirstByMail(email);
-    if (account != null) {
-      final String token = this.timestampSigner.sign(email + RESET_TOKEN_SEPARATOR + passwordFingerprint(account));
-      final Map<String, Object> variables = new HashMap<>();
-      variables.put("firstName", account.getFirstName());
-      variables.put("resetUrl", String.format("%s/resetpassword?token=%s", this.appProperties.getUrl(), token));
-      if (!this.emailTemplateSender.send(account.getMail(), "Request to reset password", "requestPasswordReset",
-          variables)) {
-        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to send mail");
-      }
-    }
+    this.taskExecutor.execute(() -> mailResetLink(email));
     return new RestSuccessResponseBody("success");
+  }
+
+  private void mailResetLink(String email) {
+    final Account account = this.accountRepository.findFirstByMail(email);
+    if (account == null) {
+      return;
+    }
+    if (!this.mailLimiter.tryAcquire(account.getUuid())) {
+      LOGGER.warn("Too many password resets requested for account {}", account.getUuid());
+      return;
+    }
+    final String token = this.timestampSigner.sign(email + RESET_TOKEN_SEPARATOR + passwordFingerprint(account));
+    final Map<String, Object> variables = new HashMap<>();
+    variables.put("firstName", account.getFirstName());
+    variables.put("resetUrl", String.format("%s/resetpassword?token=%s", this.appProperties.getUrl(), token));
+    if (!this.emailTemplateSender.send(account.getMail(), "Request to reset password", "requestPasswordReset",
+        variables)) {
+      LOGGER.error("Failed to mail the password reset link of account {}", account.getUuid());
+    }
   }
 
   /**

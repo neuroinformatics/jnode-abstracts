@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import jp.neuroinf.abstracts.component.MailLimiter;
 import jp.neuroinf.abstracts.component.TimestampSigner;
 import jp.neuroinf.abstracts.entity.Account;
 import jp.neuroinf.abstracts.repository.AccountRepository;
@@ -97,6 +98,19 @@ class UsersApiTest {
         .with(csrf()))
         .andExpect(status().isOk());
     assertFalse(output.getOut().contains("Request to reset password"));
+  }
+
+  @Test
+  void passwordResetMailsAreLimited(CapturedOutput output) throws Exception {
+    this.testData.account("user@example.com");
+    for (int i = 0; i < MailLimiter.MAX_MAILS; i++) {
+      requestResetToken("user@example.com", output);
+    }
+    // the answer does not tell about the limit
+    int offset = output.getOut().length();
+    this.mockMvc.perform(post("/api/users/password/reset/request").param("email", "user@example.com").with(csrf()))
+        .andExpect(status().isOk());
+    assertFalse(output.getOut().substring(offset).contains("/resetpassword?token="));
   }
 
   @Test
