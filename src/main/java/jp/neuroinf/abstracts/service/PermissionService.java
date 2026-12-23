@@ -10,6 +10,7 @@ import jp.neuroinf.abstracts.entity.Abstract;
 import jp.neuroinf.abstracts.entity.AbstractState;
 import jp.neuroinf.abstracts.entity.Account;
 import jp.neuroinf.abstracts.entity.Conference;
+import jp.neuroinf.abstracts.repository.AbstractRepository;
 import jp.neuroinf.abstracts.repository.AccountRepository;
 
 /**
@@ -22,10 +23,13 @@ public class PermissionService {
   public static final String RESPONSE_MESSAGE_NO_PRIVILEGES = "You don't have privileges";
 
   private final AccountRepository accountRepository;
+  private final AbstractRepository abstractRepository;
   private final AppProperties appProperties;
 
-  public PermissionService(AccountRepository accountRepository, AppProperties appProperties) {
+  public PermissionService(AccountRepository accountRepository, AbstractRepository abstractRepository,
+      AppProperties appProperties) {
     this.accountRepository = accountRepository;
+    this.abstractRepository = abstractRepository;
     this.appProperties = appProperties;
   }
 
@@ -78,6 +82,18 @@ public class PermissionService {
     if (!isConferenceManager(conference, account)) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, RESPONSE_MESSAGE_NO_PRIVILEGES);
     }
+  }
+
+  /**
+   * Conferences that are neither open, active nor published are shown to their managers, and to the owners of their
+   * abstracts, who still see these.
+   */
+  public boolean isConferenceReadable(Conference conference, Account account) {
+    if (conference.getIsOpen() || conference.getIsActive() || conference.getIsPublished()) {
+      return true;
+    }
+    return account != null && (isConferenceManager(conference, account)
+        || this.abstractRepository.existsByConferenceAndOwner(conference.getUuid(), account.getUuid()));
   }
 
   public boolean isAbstractEditor(Abstract abstract_, Account account) {
