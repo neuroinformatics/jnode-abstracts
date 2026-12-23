@@ -107,7 +107,7 @@ public class SecurityConfig
   @Override
   public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
       Authentication authentication) throws IOException, ServletException {
-    this.loginAttemptLimiter.loginSucceeded(authentication.getName());
+    this.loginAttemptLimiter.loginSucceeded(authentication.getName(), request.getRemoteAddr());
     RestSuccessResponseBody body = new RestSuccessResponseBody("success");
     HttpOutputMessage outputMessage = new ServletServerHttpResponse(response);
     response.setStatus(HttpStatus.OK.value());
@@ -125,7 +125,7 @@ public class SecurityConfig
       status = HttpStatus.TOO_MANY_REQUESTS;
       message = LoginBlockedException.MESSAGE;
     } else {
-      this.loginAttemptLimiter.loginFailed(request.getParameter("username"));
+      this.loginAttemptLimiter.loginFailed(request.getParameter("username"), request.getRemoteAddr());
     }
     writeError(response, status, message, LOGIN_API_URL);
   }

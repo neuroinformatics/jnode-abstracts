@@ -127,6 +127,7 @@ Spring settings that matter in production:
 | `spring.jpa.hibernate.ddl-auto=update` | Keeps the database schema in step with the entities, see below. |
 | `spring.mail.host`, `.port`, `.username`, `.password` and `spring.mail.properties.*` | SMTP server. The host defaults to `localhost`. |
 | `server.servlet.session.cookie.secure=true` | Sends the session cookie over HTTPS only. |
+| `server.request.header.forwarded.strategy=web-server` | Takes the client address from the `X-Forwarded-For` header of a reverse proxy, see below. |
 
 ## Deployment
 
@@ -139,6 +140,10 @@ Check the production `application.properties` before starting a new version:
 - `app.url` is the public URL of the site.
 - The `spring.mail.*` settings point to the SMTP server, and `app.mail.mock` is not `true`.
 - `server.servlet.session.cookie.secure=true` if the site is served over HTTPS.
+- `server.request.header.forwarded.strategy=web-server` if the site runs behind a reverse proxy that sets
+  `X-Forwarded-For`. Failed logins are limited by account and client address, and without the setting all clients share
+  the address of the proxy. The header is used only from proxies in private networks, see
+  `server.tomcat.remoteip.internal-proxies`.
 - `app.read-only=true` while the site should only show published information.
 - The directories of `app.path.banners` and `app.path.figures` are writable by the application.
 
