@@ -30,7 +30,8 @@ public class AppProperties {
   @Value("${app.path.figures:./figures}")
   private String pathFigures;
 
-  @Value("${app.mail.mock:true}")
+  // off by default, as the log would hold the passwords and links in the mails
+  @Value("${app.mail.mock:false}")
   private Boolean mailMock;
 
   @Value("${app.mail.from.address:abstracts@example.com}")

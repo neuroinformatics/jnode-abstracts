@@ -115,7 +115,7 @@ Application settings:
 | `app.read-only` | `false` | Only site admins can log in, everyone else just reads the published information. |
 | `app.path.banners` | `./banners` | Directory of the conference logos and thumbnails. |
 | `app.path.figures` | `./figures` | Directory of the abstract figures. |
-| `app.mail.mock` | `true` | Write mails to the log instead of sending them. |
+| `app.mail.mock` | `false` | Write mails to the log instead of sending them, for development only. |
 | `app.mail.from.address` | `abstracts@example.com` | Sender address of mails. |
 | `app.mail.from.name` | `The J-Node Abstract System` | Sender name of mails. |
 
@@ -137,7 +137,7 @@ Check the production `application.properties` before starting a new version:
 
 - `app.admins` is set, and every listed address has an account. Without it the site has no admins.
 - `app.url` is the public URL of the site.
-- `app.mail.mock=false` and the `spring.mail.*` settings point to the SMTP server. Otherwise mails are only logged.
+- The `spring.mail.*` settings point to the SMTP server, and `app.mail.mock` is not `true`.
 - `server.servlet.session.cookie.secure=true` if the site is served over HTTPS.
 - `app.read-only=true` while the site should only show published information.
 - The directories of `app.path.banners` and `app.path.figures` are writable by the application.
