@@ -19,12 +19,13 @@ class MailLimiterTest {
     when(clock.instant()).thenReturn(start);
     MailLimiter limiter = new MailLimiter(clock);
     for (int i = 0; i < MailLimiter.MAX_MAILS; i++) {
-      assertTrue(limiter.tryAcquire("a"));
+      assertTrue(limiter.tryAcquire("reset", "a"));
     }
-    assertFalse(limiter.tryAcquire("a"));
-    assertTrue(limiter.tryAcquire("b"));
+    assertFalse(limiter.tryAcquire("reset", "a"));
+    assertTrue(limiter.tryAcquire("reset", "b"));
+    assertTrue(limiter.tryAcquire("email", "a"));
     when(clock.instant()).thenReturn(start.plus(MailLimiter.WINDOW));
-    assertTrue(limiter.tryAcquire("a"));
+    assertTrue(limiter.tryAcquire("reset", "a"));
   }
 
 }

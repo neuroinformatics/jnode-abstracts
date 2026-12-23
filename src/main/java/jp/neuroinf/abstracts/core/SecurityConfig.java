@@ -51,7 +51,7 @@ public class SecurityConfig
       "/api/conferences/*/abstracts", "/api/abstracts/*", "/api/figures/*", "/api/figures/*/image", "/api/banners/*",
       "/api/banners/*/image"};
   private static final String[] PUBLIC_POST_API_URLS = {"/api/users/password/reset/request",
-      "/api/users/password/reset"};
+      "/api/users/password/reset", "/api/users/email/confirm"};
 
   private final JacksonJsonHttpMessageConverter httpMessageConverter;
   private final LoginAttemptLimiter loginAttemptLimiter;

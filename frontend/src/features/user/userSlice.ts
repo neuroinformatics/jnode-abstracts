@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import {
   ApiUsersChangeEmail,
   ApiUsersChangePassword,
+  ApiUsersConfirmEmail,
   ApiUsersCurrent,
   ApiUsersExists,
   ApiUsersLogin,
@@ -142,6 +143,19 @@ export const changeEmail = createAsyncThunk<
   }
 });
 
+export const confirmEmail = createAsyncThunk<ApiSuccessResponse, { token: string }, { rejectValue: string }>(
+  'user/confirmEmail',
+  async (params, thunkApi) => {
+    const { token } = params;
+    try {
+      return await ApiUsersConfirmEmail(token, thunkApi.signal);
+    } catch (e: unknown) {
+      const message = await getApiErrorMessage(e);
+      return thunkApi.rejectWithValue(message);
+    }
+  },
+);
+
 const StateFuncPageActionInitialize = (state: Readonly<UserState>) => {
   state.pageActionState.status = ApiAsyncStatus.initializing;
   state.pageActionState.error = null;
@@ -248,6 +262,15 @@ export const userSlice = createSlice({
         StateFuncPageActionFulfilled(state);
       })
       .addCase(changeEmail.rejected, (state, action) => {
+        StateFuncPageActionRejected(state, action.payload);
+      })
+      .addCase(confirmEmail.pending, (state) => {
+        StateFuncPageActionPending(state);
+      })
+      .addCase(confirmEmail.fulfilled, (state) => {
+        StateFuncPageActionFulfilled(state);
+      })
+      .addCase(confirmEmail.rejected, (state, action) => {
         StateFuncPageActionRejected(state, action.payload);
       });
   },

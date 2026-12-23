@@ -86,6 +86,14 @@ export const ApiUsersChangeEmail = async (
   return response;
 };
 
+export const ApiUsersConfirmEmail = async (token: string, signal: AbortSignal): Promise<ApiSuccessResponse> => {
+  // status code: 200
+  const formData = new FormData();
+  formData.append('token', token);
+  const response = await api.post<ApiSuccessResponse>('/api/users/email/confirm', { body: formData, signal }).json();
+  return response;
+};
+
 export const ApiUsersList = async (signal: AbortSignal): Promise<UserEntity[]> => {
   // status code: 200
   const response = await api.get<UserEntity[]>('/api/users', { signal }).json();

@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,6 +26,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import jp.neuroinf.abstracts.component.MailLimiter;
@@ -209,7 +212,7 @@ class UsersApiTest {
   }
 
   @Test
-  void changeOwnEmail() throws Exception {
+  void changeOwnEmail(CapturedOutput output) throws Exception {
     Account account = this.testData.account("user@example.com");
     this.testData.account("taken@example.com");
     this.mockMvc.perform(put("/api/users/{uuid}/email", account.getUuid())
@@ -229,7 +232,65 @@ class UsersApiTest {
         .param("email", "new@example.com").param("password", "password")
         .with(login(account)).with(csrf()))
         .andExpect(status().isOk());
-    assertEquals("new@example.com", this.accountRepository.findFirstByUuid(account.getUuid()).getMail());
+    // the address is changed by the link sent to it
+    assertEquals("user@example.com", mailOf(account));
+    assertTrue(output.getOut().contains("To: new@example.com"));
+    String token = confirmationToken(output);
+    confirmEmail(token).andExpect(status().isOk());
+    assertEquals("new@example.com", mailOf(account));
+    // only once
+    confirmEmail(token).andExpect(status().isBadRequest());
+  }
+
+  private String mailOf(Account account) {
+    return this.accountRepository.findFirstByUuid(account.getUuid()).getMail();
+  }
+
+  private static String confirmationToken(CapturedOutput output) {
+    Matcher matcher = Pattern.compile("/confirmemail\\?token=(\\S+)").matcher(output.getOut());
+    assertTrue(matcher.find(), "no confirmation link mailed");
+    return URLDecoder.decode(matcher.group(1), StandardCharsets.UTF_8);
+  }
+
+  private ResultActions confirmEmail(String token) throws Exception {
+    return this.mockMvc.perform(post("/api/users/email/confirm").param("token", token).with(csrf()));
+  }
+
+  @Test
+  void emailConfirmationChecksTheAccountAgain(CapturedOutput output) throws Exception {
+    Account account = this.testData.account("user@example.com");
+    this.mockMvc.perform(put("/api/users/{uuid}/email", account.getUuid())
+        .param("email", "new@example.com").param("password", "password")
+        .with(login(account)).with(csrf()))
+        .andExpect(status().isOk());
+    String token = confirmationToken(output);
+    // tokens are for a single purpose
+    confirmEmail("not a token").andExpect(status().isBadRequest());
+    confirmEmail(requestResetToken("user@example.com", output)).andExpect(status().isBadRequest());
+    this.mockMvc.perform(post("/api/users/password/reset").param("token", token)
+        .param("newPassword", "new-password-123").with(csrf()))
+        .andExpect(status().isBadRequest());
+    account.setIsActive(false);
+    this.accountRepository.saveAndFlush(account);
+    confirmEmail(token).andExpect(status().isBadRequest());
+    account.setIsActive(true);
+    this.accountRepository.saveAndFlush(account);
+    // taken since the link was sent
+    this.testData.account("new@example.com");
+    confirmEmail(token).andExpect(status().isBadRequest())
+        .andExpect(status().reason(containsString("already taken")));
+    assertEquals("user@example.com", mailOf(account));
+  }
+
+  @Test
+  void confirmationMailsAreLimited() throws Exception {
+    Account account = this.testData.account("user@example.com");
+    for (int i = 0; i <= MailLimiter.MAX_MAILS; i++) {
+      this.mockMvc.perform(put("/api/users/{uuid}/email", account.getUuid())
+          .param("email", "new" + i + "@example.com").param("password", "password")
+          .with(login(account)).with(csrf()))
+          .andExpect(i < MailLimiter.MAX_MAILS ? status().isOk() : status().isTooManyRequests());
+    }
   }
 
   @Test
@@ -240,6 +301,12 @@ class UsersApiTest {
         .param("email", "new@example.com").param("password", "password")
         .with(login(account)).with(csrf()))
         .andExpect(status().isForbidden());
+    // at once, as the admin may not have access to the address
+    this.mockMvc.perform(put("/api/users/{uuid}/email", other.getUuid())
+        .param("email", "new@example.com").param("password", "")
+        .with(login(this.testData.admin())).with(csrf()))
+        .andExpect(status().isOk());
+    assertEquals("new@example.com", mailOf(other));
   }
 
   @Test

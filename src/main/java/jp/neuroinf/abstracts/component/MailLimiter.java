@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * Limits the mails users can request for an account, so that nobody can flood a mailbox.
+ * Limits the mails users can request for an account, by kind of mail, so that nobody can flood a mailbox.
  */
 @Component
 public class MailLimiter {
@@ -34,13 +34,19 @@ public class MailLimiter {
   /**
    * Counts a mail requested for the account.
    *
+   * @param kind
+   *          the kind of the mail, as each has its own limit
+   * @param accountUuid
+   *          the account the mail is requested for
+   *
    * @return whether it may be sent
    */
-  public boolean tryAcquire(String accountUuid) {
+  public boolean tryAcquire(String kind, String accountUuid) {
     final Instant now = this.clock.instant();
-    // the entries are few, as there is at most one for each account
+    // the entries are few, as there is at most one for each account and kind
     this.sent.values().removeIf(s -> !s.since().plus(WINDOW).isAfter(now));
-    return this.sent.merge(accountUuid, new Sent(1, now), (old, added) -> new Sent(old.count() + 1, old.since()))
+    return this.sent
+        .merge(kind + ':' + accountUuid, new Sent(1, now), (old, added) -> new Sent(old.count() + 1, old.since()))
         .count() <= MAX_MAILS;
   }
 

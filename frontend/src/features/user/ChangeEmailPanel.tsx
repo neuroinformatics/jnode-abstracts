@@ -39,7 +39,8 @@ const ChangeEmailPanel: React.FC = () => {
 
   React.useEffect(() => {
     if (pageActionState.status === ApiAsyncStatus.idle) {
-      const message = 'E-Mail address successfully changed.';
+      const message =
+        "A URL to confirm the change has been sent to the new address. Your address stays the same until you visit it. If you don't get it in a few moments, please check your spam folder.";
       dispatch(showMessage({ variant: 'success', message }));
     } else if (pageActionState.status === ApiAsyncStatus.failed) {
       dispatch(showMessage({ variant: 'danger', message: pageActionState.error ?? '' }));
@@ -139,7 +140,7 @@ const ChangeEmailPanel: React.FC = () => {
           <div className="mb-3">
             <div className="d-grid">
               <button className="btn btn-primary btn-lg" type="submit">
-                Save Changes
+                Send Confirmation Mail
               </button>
             </div>
           </div>

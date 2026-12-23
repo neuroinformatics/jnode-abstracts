@@ -26,6 +26,7 @@ import jp.neuroinf.abstracts.dto.AbstractSimpleDto;
 import jp.neuroinf.abstracts.dto.AccountDto;
 import jp.neuroinf.abstracts.form.UsersChangeEmailForm;
 import jp.neuroinf.abstracts.form.UsersChangePasswordForm;
+import jp.neuroinf.abstracts.form.UsersConfirmEmailForm;
 import jp.neuroinf.abstracts.form.UsersCreateForm;
 import jp.neuroinf.abstracts.form.UsersExistsForm;
 import jp.neuroinf.abstracts.form.UsersRequestPasswordResetForm;
@@ -94,6 +95,11 @@ public class RestApiUsersController {
   @PostMapping("/password/reset")
   public RestSuccessResponseBody resetPassword(@Valid UsersResetPasswordForm form) throws ResponseStatusException {
     return this.accountService.resetPassword(form);
+  }
+
+  @PostMapping("/email/confirm")
+  public RestSuccessResponseBody confirmEmail(@Valid UsersConfirmEmailForm form) throws ResponseStatusException {
+    return this.accountService.confirmEmail(form);
   }
 
   @PutMapping("/{uuid}")
