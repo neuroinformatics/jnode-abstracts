@@ -400,7 +400,13 @@ public class AbstractService {
       abstractGroup.getAbstractAbstractGroups().add(assigned);
       abstract_.setAbstractAbstractGroup(assigned);
     }
-    // keep the number, moving it to the prefix of the new group
+    updateSortId(abstract_, abstractGroup);
+  }
+
+  /**
+   * Moves the sort id of an abstract to the prefix of its group, keeping the number.
+   */
+  static void updateSortId(Abstract abstract_, AbstractGroup abstractGroup) {
     final int number = abstract_.getSortId() != null ? abstract_.getSortId() & 0xffff : 0;
     abstract_.setSortId(toSortId(abstractGroup, number));
   }

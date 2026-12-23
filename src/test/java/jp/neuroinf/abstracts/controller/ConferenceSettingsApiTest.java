@@ -179,6 +179,28 @@ class ConferenceSettingsApiTest {
   }
 
   @Test
+  void abstractsFollowThePrefixOfTheirGroup() throws Exception {
+    this.mockMvc.perform(put("/api/conferences/{uuid}/abstractGroups", this.conference.getUuid())
+        .param("abstractGroups[0].name", "Posters").param("abstractGroups[0].prefix", "2")
+        .param("abstractGroups[0].shortName", "P")
+        .with(login(this.owner)).with(csrf()))
+        .andExpect(status().isOk());
+    String groupUuid = retrieve().get("abstractGroups").get(0).get("uuid").asString();
+    Abstract abstract_ = this.testData.abstract_(this.conference, null, AbstractState.ACCEPTED);
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("abstractGroupUuid", groupUuid).param("number", "7")
+        .with(login(this.owner)).with(csrf()))
+        .andExpect(jsonPath("$.sortId").value((2 << 16) + 7));
+    this.mockMvc.perform(put("/api/conferences/{uuid}/abstractGroups", this.conference.getUuid())
+        .param("abstractGroups[0].uuid", groupUuid).param("abstractGroups[0].name", "Posters")
+        .param("abstractGroups[0].prefix", "3").param("abstractGroups[0].shortName", "P")
+        .with(login(this.owner)).with(csrf()))
+        .andExpect(status().isOk());
+    this.mockMvc.perform(get("/api/abstracts/{uuid}", abstract_.getUuid()).with(login(this.owner)))
+        .andExpect(jsonPath("$.sortId").value((3 << 16) + 7));
+  }
+
+  @Test
   void allUnusedAbstractGroupsCanBeDeleted() throws Exception {
     this.mockMvc.perform(put("/api/conferences/{uuid}/abstractGroups", this.conference.getUuid())
         .param("abstractGroups[0].name", "Posters").param("abstractGroups[0].prefix", "2")
