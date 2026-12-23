@@ -265,6 +265,9 @@ public class ConferenceService {
       abstractGroup.setName(f.getName());
       abstractGroup.setShortName(f.getShortName());
       abstractGroup.setConference(conference);
+      // the abstracts are sorted by the prefix of their group
+      abstractGroup.getAbstractAbstractGroups()
+          .forEach(a -> AbstractService.updateSortId(a.getAbstract_(), abstractGroup));
       abstractGroups.add(abstractGroup);
     }
     conference.getAbstractGroups().clear();

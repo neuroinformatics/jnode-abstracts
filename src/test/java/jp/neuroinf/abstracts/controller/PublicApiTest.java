@@ -179,6 +179,7 @@ class PublicApiTest {
 
   @Test
   void bannersAreServed() throws Exception {
+    Account admin = this.testData.admin();
     Conference conference = this.testData.conference("BANNER", null);
     Banner banner = new Banner();
     banner.setType("logo");
@@ -193,6 +194,15 @@ class PublicApiTest {
     this.mockMvc.perform(get("/api/banners/{uuid}/image", banner.getUuid()))
         .andExpect(status().isOk())
         .andExpect(content().bytes(new byte[]{1, 2, 3}));
+    // in preparation, shown to the managers only
+    conference.setIsOpen(false);
+    conference.setIsActive(false);
+    conference.setIsPublished(false);
+    this.conferenceRepository.saveAndFlush(conference);
+    for (String path : List.of("/api/banners/{uuid}", "/api/banners/{uuid}/image")) {
+      this.mockMvc.perform(get(path, banner.getUuid())).andExpect(status().isNotFound());
+      this.mockMvc.perform(get(path, banner.getUuid()).with(login(admin))).andExpect(status().isOk());
+    }
     this.mockMvc.perform(get("/api/banners/{uuid}", "unknown"))
         .andExpect(status().isNotFound());
     this.mockMvc.perform(get("/api/banners/{uuid}/image", "unknown"))

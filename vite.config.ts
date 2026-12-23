@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 // vendor chunks by how widely they are used; a group also captures the dependencies of its packages unless a group
 // with a higher priority captured them first, so React has the highest priority and everything else falls back to
@@ -30,6 +30,18 @@ const VENDOR_GROUPS: { name: string; packages: string[] }[] = [
 const packagesPattern = (packages: string[]): RegExp =>
   new RegExp(`node_modules[\\\\/](${packages.map((p) => p.replace('/', '[\\\\/]')).join('|')})[\\\\/]`);
 
+// the styles of dhtmlx-scheduler load the Inter font from Google; ConferenceSchedular.tsx imports it from this site instead
+const removeRemoteFonts = (): Plugin => ({
+  name: 'remove-remote-fonts',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!/dhtmlx-scheduler.*\.css/.test(id)) {
+      return null;
+    }
+    return { code: code.replace(/@font-face\s*{[^}]*fonts\.gstatic\.com[^}]*}/g, ''), map: null };
+  },
+});
+
 // https://vite.dev/config/
 export default defineConfig({
   root: 'frontend',
@@ -50,7 +62,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react()],
+  plugins: [react(), removeRemoteFonts()],
   server: {
     proxy: {
       '^/api/': {

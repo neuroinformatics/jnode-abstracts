@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jp.neuroinf.abstracts.core.RestErrorResponseBody;
 
@@ -20,7 +19,7 @@ public class CustomControllerAdvice {
       HttpServletRequest request) {
     HttpStatus status = HttpStatus.BAD_REQUEST;
     String message = e.getMessage();
-    String path = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI).toString();
+    String path = request.getRequestURI();
     RestErrorResponseBody body = new RestErrorResponseBody();
     body.setTimestamp(ZonedDateTime.now());
     body.setCode(status.value());
