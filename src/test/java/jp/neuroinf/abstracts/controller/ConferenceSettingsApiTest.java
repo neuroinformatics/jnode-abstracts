@@ -251,4 +251,54 @@ class ConferenceSettingsApiTest {
         .andExpect(jsonPath("$.name").value("Conference " + this.shortName));
   }
 
+  @Test
+  void topicsOfOtherConferencesAreRefused() throws Exception {
+    Account otherOwner = this.testData.account("topics-" + this.shortName + "@example.com");
+    Conference other = this.testData.conference("O" + this.shortName, otherOwner);
+    this.mockMvc.perform(general("Mine").param("topics[0].position", "0").param("topics[0].topic", "Vision")
+        .with(login(this.owner)).with(csrf()))
+        .andExpect(status().isOk());
+    String topicUuid = retrieve().get("topics").get(0).get("uuid").asString();
+    this.mockMvc.perform(multipart(HttpMethod.PUT, "/api/conferences/{uuid}", other.getUuid())
+        .param("isOpen", "1").param("isPublished", "0").param("isActive", "1")
+        .param("name", "Other").param("shortName", other.getShortName())
+        .param("startDate", "2026-11-01T00:00:00").param("endDate", "2026-11-03T00:00:00")
+        .param("deadline", "2026-10-15T00:00:00").param("hasPresentationPrefs", "0")
+        .param("abstractMaxLength", "3000").param("abstractMaxFigures", "2")
+        .param("topics[0].uuid", topicUuid).param("topics[0].position", "0").param("topics[0].topic", "Changed")
+        .with(login(otherOwner)).with(csrf()))
+        .andExpect(status().isBadRequest());
+    this.mockMvc.perform(get("/api/conferences/{uuid}", this.conference.getUuid()))
+        .andExpect(jsonPath("$.topics.length()").value(1))
+        .andExpect(jsonPath("$.topics[0].uuid").value(topicUuid))
+        .andExpect(jsonPath("$.topics[0].topic").value("Vision"));
+  }
+
+  @Test
+  void abstractGroupsOfOtherConferencesAreRefused() throws Exception {
+    Account otherOwner = this.testData.account("groups-" + this.shortName + "@example.com");
+    Conference other = this.testData.conference("O" + this.shortName, otherOwner);
+    this.mockMvc.perform(put("/api/conferences/{uuid}/abstractGroups", this.conference.getUuid())
+        .param("abstractGroups[0].name", "Posters").param("abstractGroups[0].prefix", "2")
+        .param("abstractGroups[0].shortName", "P")
+        .with(login(this.owner)).with(csrf()))
+        .andExpect(status().isOk());
+    String groupUuid = retrieve().get("abstractGroups").get(0).get("uuid").asString();
+    Abstract abstract_ = this.testData.abstract_(this.conference, null, AbstractState.ACCEPTED);
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("abstractGroupUuid", groupUuid).param("number", "1")
+        .with(login(this.owner)).with(csrf()))
+        .andExpect(status().isOk());
+    this.mockMvc.perform(put("/api/conferences/{uuid}/abstractGroups", other.getUuid())
+        .param("abstractGroups[0].uuid", groupUuid).param("abstractGroups[0].name", "Changed")
+        .param("abstractGroups[0].prefix", "9").param("abstractGroups[0].shortName", "X")
+        .with(login(otherOwner)).with(csrf()))
+        .andExpect(status().isBadRequest());
+    this.mockMvc.perform(get("/api/conferences/{uuid}", this.conference.getUuid()))
+        .andExpect(jsonPath("$.abstractGroups.length()").value(1))
+        .andExpect(jsonPath("$.abstractGroups[0].name").value("Posters"));
+    this.mockMvc.perform(get("/api/abstracts/{uuid}", abstract_.getUuid()).with(login(this.owner)))
+        .andExpect(jsonPath("$.abstractGroupUuid").value(groupUuid));
+  }
+
 }

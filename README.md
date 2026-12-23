@@ -125,7 +125,7 @@ Spring settings that matter in production:
 | --- | --- |
 | `spring.datasource.url`, `.username`, `.password` | Database connection. |
 | `spring.jpa.hibernate.ddl-auto=update` | Keeps the database schema in step with the entities, see below. |
-| `spring.mail.host`, `.port`, `.username`, `.password` and `spring.mail.properties.*` | SMTP server. |
+| `spring.mail.host`, `.port`, `.username`, `.password` and `spring.mail.properties.*` | SMTP server. The host defaults to `localhost`. |
 | `server.servlet.session.cookie.secure=true` | Sends the session cookie over HTTPS only. |
 
 ## Deployment

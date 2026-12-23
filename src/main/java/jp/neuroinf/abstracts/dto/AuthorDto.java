@@ -29,4 +29,13 @@ public class AuthorDto {
     return dto;
   }
 
+  /**
+   * Without the mail address, for readers other than the editors of the abstract.
+   */
+  public static AuthorDto ofPublic(Author entity) {
+    AuthorDto dto = of(entity);
+    dto.setMail(null);
+    return dto;
+  }
+
 }
