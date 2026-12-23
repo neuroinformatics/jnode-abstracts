@@ -213,7 +213,6 @@ export const toPreviewAbstract = (
     acknowledgements: toNullable(editable.acknowledgements),
     conflictOfInterest: toNullable(editable.conflictOfInterest),
     isTalk: editable.isTalk,
-    reasonForTalk: toNullable(editable.reasonForTalk),
     sortId: original?.sortId ?? 0,
     state: original?.state ?? 'InPreparation',
     topic: editable.topic,

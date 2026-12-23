@@ -17,6 +17,7 @@ import jp.neuroinf.abstracts.core.AccountDetails;
 import jp.neuroinf.abstracts.core.AppProperties;
 import jp.neuroinf.abstracts.core.RestSuccessResponseBody;
 import jp.neuroinf.abstracts.dto.AbstractDto;
+import jp.neuroinf.abstracts.dto.AuthorDto;
 import jp.neuroinf.abstracts.entity.Abstract;
 import jp.neuroinf.abstracts.entity.AbstractAbstractGroup;
 import jp.neuroinf.abstracts.entity.AbstractGroup;
@@ -70,9 +71,11 @@ public class AbstractService {
     }
     AbstractDto dto = AbstractDto.of(abstract_);
     if (!this.permissionService.isAbstractEditor(abstract_, account)) {
-      // owner mail addresses and review notes are private to the owners and managers
+      // mail addresses, review notes and the reason for a talk are private to the owners and managers
       dto.setOwners(List.of());
       dto.setStateLogs(List.of());
+      dto.setAuthors(abstract_.getAuthors().stream().map(AuthorDto::ofPublic).toList());
+      dto.setReasonForTalk(null);
     }
     return dto;
   }

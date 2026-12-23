@@ -5,7 +5,7 @@ export interface AuthorEntity {
   firstName: string;
   middleName: string | null;
   lastName: string;
-  mail: string | null;
+  mail: string | null; // given to the editors of the abstract only
   position: number;
   affiliationUuids: string[];
 }
@@ -60,7 +60,6 @@ export interface AbstractSimpleEntity {
   acknowledgements: string | null;
   conflictOfInterest: string | null;
   isTalk: boolean;
-  reasonForTalk: string | null;
   sortId: number;
   state: StateLogState;
   topic: string;
@@ -73,6 +72,7 @@ export interface AbstractSimpleEntity {
 }
 
 export interface AbstractEntity extends AbstractSimpleEntity {
+  reasonForTalk: string | null; // given to the editors of the abstract only
   ctime: string; // ISO8601
   mtime: string; // ISO8601
   stateLogs: StateLogEntity[];

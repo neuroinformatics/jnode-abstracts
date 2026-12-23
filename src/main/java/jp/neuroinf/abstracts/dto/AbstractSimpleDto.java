@@ -16,7 +16,6 @@ public class AbstractSimpleDto {
   private String acknowledgements;
   private String conflictOfInterest;
   private Boolean isTalk;
-  private String reasonForTalk;
   private Integer sortId;
   private String state;
   private String topic;
@@ -36,12 +35,11 @@ public class AbstractSimpleDto {
     dto.setAcknowledgements(entity.getAcknowledgements());
     dto.setConflictOfInterest(entity.getConflictOfInterest());
     dto.setIsTalk(entity.getIsTalk());
-    dto.setReasonForTalk(entity.getReasonForTalk());
     dto.setSortId(entity.getSortId());
     dto.setState(entity.getState());
     dto.setTopic(entity.getTopic());
     dto.setConferenceUuid(entity.getConference().getUuid());
-    dto.setAuthors(entity.getAuthors().stream().map(AuthorDto::of).toList());
+    dto.setAuthors(entity.getAuthors().stream().map(AuthorDto::ofPublic).toList());
     dto.setAffiliations(entity.getAffiliations().stream().map(AffiliationDto::of).toList());
     dto.setFigures(entity.getFigures().stream().map(FigureDto::of).toList());
     dto.setReferences(entity.getReferences().stream().map(ReferenceDto::of).toList());

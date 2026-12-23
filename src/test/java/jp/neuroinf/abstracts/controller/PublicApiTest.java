@@ -1,6 +1,8 @@
 package jp.neuroinf.abstracts.controller;
 
 import static jp.neuroinf.abstracts.support.TestData.login;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -124,6 +126,29 @@ class PublicApiTest {
         .andExpect(jsonPath("$.conferenceUuid").value(conference.getUuid()));
     this.mockMvc.perform(get("/api/abstracts/{uuid}", "unknown"))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void contactAndReviewFieldsAreShownToEditorsOnly() throws Exception {
+    Account author = this.testData.account("author@example.com");
+    Conference conference = this.testData.conference("CONTACT", null);
+    Abstract abstract_ = this.testData.abstract_(conference, author, AbstractState.ACCEPTED);
+    abstract_.getAuthors().get(0).setMail("alice@example.com");
+    abstract_.setReasonForTalk("Reason");
+    this.abstractRepository.flush();
+    this.mockMvc.perform(get("/api/conferences/{uuid}/abstracts", conference.getUuid()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].authors[0].lastName").value("Author"))
+        .andExpect(content().string(not(containsString("alice@example.com"))))
+        .andExpect(jsonPath("$[0].reasonForTalk").doesNotExist());
+    this.mockMvc.perform(get("/api/abstracts/{uuid}", abstract_.getUuid()))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("alice@example.com"))))
+        .andExpect(jsonPath("$.reasonForTalk").doesNotExist());
+    // the editor needs them to fill in the form
+    this.mockMvc.perform(get("/api/abstracts/{uuid}", abstract_.getUuid()).with(login(author)))
+        .andExpect(jsonPath("$.authors[0].mail").value("alice@example.com"))
+        .andExpect(jsonPath("$.reasonForTalk").value("Reason"));
   }
 
   @Test
