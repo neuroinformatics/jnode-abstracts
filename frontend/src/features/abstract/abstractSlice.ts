@@ -16,7 +16,7 @@ import {
   ApiFigureDelete,
   ApiFigureUpdate,
 } from '../../api/abstractApi';
-import { ApiConferenceAllAbstractList } from '../../api/conferenceApi ';
+import { ApiConferenceAllAbstractList } from '../../api/conferenceApi';
 import { getApiErrorMessage } from '../../api/utilities';
 import type { RootState } from '../../app/store';
 import type { NormalizedState } from '../../common/normalizedState';

@@ -78,7 +78,6 @@ export const exists = createAsyncThunk<ApiSuccessResponse, { email: string }, { 
   'user/exists',
   async (params, thunkApi) => {
     const { email } = params;
-    console.log(email);
     try {
       return await ApiUsersExists(email, thunkApi.signal);
     } catch (e: unknown) {

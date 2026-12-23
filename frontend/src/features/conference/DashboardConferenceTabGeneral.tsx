@@ -201,8 +201,6 @@ const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (pr
     ],
   );
 
-  console.log(conference);
-
   return (
     <div className={styles.general}>
       <div className="row">

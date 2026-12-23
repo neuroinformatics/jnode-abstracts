@@ -12,7 +12,7 @@ import {
   ApiConferenceRetrieve,
   ApiConferenceScheduleUpdate,
   ApiConferenceUpdate,
-} from '../../api/conferenceApi ';
+} from '../../api/conferenceApi';
 import { getApiErrorMessage } from '../../api/utilities';
 import type { RootState } from '../../app/store';
 import type { NormalizedState } from '../../common/normalizedState';
