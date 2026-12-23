@@ -16,11 +16,15 @@ import lombok.Data;
 @Data
 public class AbstractEditForm {
 
+  // far more than abstracts need, only to keep the requests in bounds
+  private static final int MAX_ITEMS = 500;
+
   @NotNull
   @Size(max = 255)
   private String title;
 
   @NotNull
+  @Size(max = 250000)
   private String text;
 
   @Size(max = 255)
@@ -40,12 +44,15 @@ public class AbstractEditForm {
   private String abstractGroupUuid;
 
   @NotNull
+  @Size(max = MAX_ITEMS)
   private List<@Valid AuthorForm> authors = new ArrayList<>();
 
   @NotNull
+  @Size(max = MAX_ITEMS)
   private List<@Valid AffiliationForm> affiliations = new ArrayList<>();
 
   @NotNull
+  @Size(max = MAX_ITEMS)
   private List<@Valid ReferenceForm> references = new ArrayList<>();
 
   @Data
@@ -64,6 +71,7 @@ public class AbstractEditForm {
     private String mail;
 
     @NotNull
+    @Size(max = MAX_ITEMS)
     private List<@NotNull @Min(0) Integer> affiliations = new ArrayList<>();
 
   }

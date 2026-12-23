@@ -2,8 +2,10 @@ package jp.neuroinf.abstracts.controller;
 
 import static jp.neuroinf.abstracts.support.TestData.login;
 
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -58,6 +60,13 @@ class RoutingTest {
         .andExpect(request().sessionAttributeDoesNotExist("SPRING_SECURITY_SAVED_REQUEST"));
     this.mockMvc.perform(get("/api/unknown").with(login(this.testData.account("user@example.com"))))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void pagesHaveAContentSecurityPolicy() throws Exception {
+    this.mockMvc.perform(get("/conferences").accept(MediaType.TEXT_HTML))
+        .andExpect(header().string("Content-Security-Policy-Report-Only", startsWith("default-src 'self'; ")))
+        .andExpect(header().doesNotExist("Content-Security-Policy"));
   }
 
   @Test

@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.File;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -250,6 +252,21 @@ class SubmissionApiTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.figures.length()").value(0));
     assertFalse(new File(this.pathFigures, figureUuid).exists());
+  }
+
+  @Test
+  void contentIsLimited() throws Exception {
+    for (String list : List.of("authors", "affiliations", "references")) {
+      for (int size : new int[]{500, 501}) {
+        Map<String, Object> content = new HashMap<>(content("Title", "Text"));
+        content.put("authors", List.of(Map.of("lastName", "Author")));
+        content.put(list, Collections.nCopies(size, Map.of()));
+        this.mockMvc.perform(post("/api/conferences/{uuid}/abstracts", this.conference.getUuid())
+            .contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(content))
+            .with(login(this.author)).with(csrf()))
+            .andExpect(size == 500 ? status().isOk() : status().isBadRequest());
+      }
+    }
   }
 
   @Test
