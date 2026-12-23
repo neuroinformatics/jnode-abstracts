@@ -16,6 +16,11 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { type DhtmlxSchedulerEvent, type ScheduleJSON_Entities, SchedulerModel, ScheduleUtility } from './scheduler';
 
+import '@fontsource/inter/latin-300.css';
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
 import 'dhtmlx-scheduler/codebase/dhtmlxscheduler.css';
 
 interface Props {

@@ -61,8 +61,7 @@ public class SecurityConfig
       "style-src 'self' 'unsafe-inline'",
       // map tiles, and images linked by conferences
       "img-src 'self' data: blob: http: https:",
-      // the scheduler loads its font from Google
-      "font-src 'self' data: https://fonts.gstatic.com",
+      "font-src 'self' data:",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",
