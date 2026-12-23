@@ -1,7 +1,11 @@
 package jp.neuroinf.abstracts.service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -28,6 +32,7 @@ import jp.neuroinf.abstracts.form.ConferenceCreateForm;
 import jp.neuroinf.abstracts.form.ConferenceUpdateAbstractGroupsForm;
 import jp.neuroinf.abstracts.form.ConferenceUpdateAbstractGroupsForm.AbstractGroupForm;
 import jp.neuroinf.abstracts.form.ConferenceUpdateForm;
+import jp.neuroinf.abstracts.form.ConferenceUpdateForm.TopicForm;
 import jp.neuroinf.abstracts.form.ConferenceUpdateGeoForm;
 import jp.neuroinf.abstracts.form.ConferenceUpdateInfoForm;
 import jp.neuroinf.abstracts.form.ConferenceUpdateOwnersForm;
@@ -178,18 +183,7 @@ public class ConferenceService {
     conference.setAbstractMaxLength(form.getAbstractMaxLength());
     conference.setAbstractMaxFigures(form.getAbstractMaxFigures());
     // topics
-    conference.getTopics().clear();
-    if (form.getTopics() != null) {
-      final List<Topic> topics = form.getTopics().stream().map(topic -> {
-        final Topic ret = new Topic();
-        ret.setUuid(topic.getUuid());
-        ret.setPosition(topic.getPosition());
-        ret.setTopic(topic.getTopic());
-        ret.setConference(conference);
-        return ret;
-      }).toList();
-      conference.getTopics().addAll(topics);
-    }
+    updateTopics(conference, form.getTopics() != null ? form.getTopics() : List.of());
     // banners
     if (form.getLogoUuid() == null) {
       final Optional<Banner> banner = conference.getLogoBanner();
@@ -247,16 +241,22 @@ public class ConferenceService {
                 "Some of the groups to be deleted are currently in use");
           }
         });
+    // look up the existing groups in this conference, so that groups of other conferences are never touched
+    final Map<String, AbstractGroup> existing = conference.getAbstractGroups().stream()
+        .collect(Collectors.toMap(AbstractGroup::getUuid, Function.identity()));
+    final List<AbstractGroup> abstractGroups = new ArrayList<>();
+    for (AbstractGroupForm f : abstractGroupForms) {
+      final AbstractGroup abstractGroup = f.getUuid() != null ? existing.remove(f.getUuid()) : new AbstractGroup();
+      if (abstractGroup == null) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid abstract group");
+      }
+      abstractGroup.setPrefix(f.getPrefix());
+      abstractGroup.setName(f.getName());
+      abstractGroup.setShortName(f.getShortName());
+      abstractGroup.setConference(conference);
+      abstractGroups.add(abstractGroup);
+    }
     conference.getAbstractGroups().clear();
-    final List<AbstractGroup> abstractGroups = abstractGroupForms.stream().map(f -> {
-      final AbstractGroup ret = new AbstractGroup();
-      ret.setUuid(f.getUuid());
-      ret.setPrefix(f.getPrefix());
-      ret.setName(f.getName());
-      ret.setShortName(f.getShortName());
-      ret.setConference(conference);
-      return ret;
-    }).toList();
     conference.getAbstractGroups().addAll(abstractGroups);
     this.conferenceRepository.save(conference);
     return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
@@ -313,6 +313,28 @@ public class ConferenceService {
     conference.getConferenceOwners().addAll(owners);
     this.conferenceRepository.save(conference);
     return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
+  }
+
+  /**
+   * Replaces the topics, looking up the existing ones in this conference, so that topics of other conferences are
+   * never touched.
+   */
+  private void updateTopics(Conference conference, List<TopicForm> topicForms) throws ResponseStatusException {
+    final Map<String, Topic> existing = conference.getTopics().stream()
+        .collect(Collectors.toMap(Topic::getUuid, Function.identity()));
+    final List<Topic> topics = new ArrayList<>();
+    for (TopicForm f : topicForms) {
+      final Topic topic = f.getUuid() != null ? existing.remove(f.getUuid()) : new Topic();
+      if (topic == null) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid topic");
+      }
+      topic.setPosition(f.getPosition());
+      topic.setTopic(f.getTopic());
+      topic.setConference(conference);
+      topics.add(topic);
+    }
+    conference.getTopics().clear();
+    conference.getTopics().addAll(topics);
   }
 
   private Conference requireConference(String uuid) throws ResponseStatusException {
