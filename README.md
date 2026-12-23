@@ -76,6 +76,8 @@ backend log instead of being sent.
 | `npm run lint` | Lint and check the format of the frontend with Biome. |
 | `npm run format` | Fix the lint findings and format the frontend with Biome. |
 
+GitHub Actions runs the tests, the linting and the format checks for pull requests and for pushes to `main`.
+
 VS Code formats Java files on save with the same Eclipse profile and the frontend with Biome (see `.vscode`).
 
 ### Updating dependencies
