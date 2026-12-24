@@ -22,10 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @Import({TestData.class, SynchronousTasks.class})
 @TestPropertySource(properties = {
-    "spring.datasource.url=jdbc:h2:mem:abstracts-test;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
+    "spring.datasource.url=jdbc:h2:mem:abstracts-test;MODE=MariaDB;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
     "spring.datasource.username=sa",
     "spring.datasource.password=",
-    "spring.jpa.hibernate.ddl-auto=create-drop",
+    "spring.jpa.hibernate.ddl-auto=none",
     "spring.jpa.show-sql=false",
     "logging.level.org.hibernate.SQL=INFO",
     "logging.level.org.hibernate.orm.jdbc.bind=INFO",
