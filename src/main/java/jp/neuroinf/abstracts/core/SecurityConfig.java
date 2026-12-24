@@ -53,8 +53,6 @@ public class SecurityConfig
   private static final String[] PUBLIC_POST_API_URLS = {"/api/users/password/reset/request",
       "/api/users/password/reset", "/api/users/email/confirm"};
 
-  // reported in the browser console only for now: the json schemas of the dashboard are compiled to code when the
-  // scripts load, which needs 'unsafe-eval'
   private static final String CONTENT_SECURITY_POLICY = String.join("; ",
       "default-src 'self'",
       // set by the user interface, MathJax and the scheduler
@@ -97,7 +95,7 @@ public class SecurityConfig
     http.authenticationManager(authenticationManager)
         .csrf((csrf) -> csrf.spa())
         .headers((headers) -> headers
-            .contentSecurityPolicy((csp) -> csp.policyDirectives(CONTENT_SECURITY_POLICY).reportOnly()))
+            .contentSecurityPolicy((csp) -> csp.policyDirectives(CONTENT_SECURITY_POLICY)))
         // the services decide on the access to the data; the api requires a login unless listed here, so that a
         // missing check does not make an endpoint public
         .authorizeHttpRequests((authorize) -> authorize

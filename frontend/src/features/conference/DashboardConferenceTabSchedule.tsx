@@ -1,9 +1,7 @@
-import Ajv from 'ajv';
-import addFormats from 'ajv-formats';
 import classNames from 'classnames';
 import React from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
-import ScheduleJsonSchema from '../../assets/schema/ScheduleJSON.json';
+import validateSchema from '../../assets/schema/ScheduleJSON.json?validator';
 import { ApiAsyncStatus } from '../../entities/api';
 import { showMessage } from '../common/commonSlice';
 import {
@@ -13,8 +11,6 @@ import {
   updateConferenceSchedule,
 } from './conferenceSlice';
 import type { DashboardConferenceTabProps } from './DashboardConferenceTab';
-
-const validateSchema = addFormats(new Ajv()).compile(ScheduleJsonSchema);
 
 const validateJson = (text: string): boolean => {
   try {
