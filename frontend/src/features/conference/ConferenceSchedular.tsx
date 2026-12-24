@@ -81,6 +81,8 @@ const ConferenceScheduler: React.FC<Props> = (props) => {
   });
 
   const initScheduler = React.useEffectEvent((el: HTMLDivElement) => {
+    // format dates without eval, which the content security policy does not allow, instead of trying it first
+    scheduler.config.csp = true;
     // disable editing events
     scheduler.config.readonly = true;
     // prevent short events from overlapping

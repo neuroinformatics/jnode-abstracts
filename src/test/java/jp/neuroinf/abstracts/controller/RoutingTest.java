@@ -65,8 +65,8 @@ class RoutingTest {
   @Test
   void pagesHaveAContentSecurityPolicy() throws Exception {
     this.mockMvc.perform(get("/conferences").accept(MediaType.TEXT_HTML))
-        .andExpect(header().string("Content-Security-Policy-Report-Only", startsWith("default-src 'self'; ")))
-        .andExpect(header().doesNotExist("Content-Security-Policy"));
+        .andExpect(header().string("Content-Security-Policy", startsWith("default-src 'self'; ")))
+        .andExpect(header().doesNotExist("Content-Security-Policy-Report-Only"));
   }
 
   @Test

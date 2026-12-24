@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import react from '@vitejs/plugin-react';
+import { Ajv } from 'ajv';
+import standaloneCode from 'ajv/dist/standalone/index.js';
+import addFormats from 'ajv-formats';
 import { defineConfig, type Plugin } from 'vite';
 
 // vendor chunks by how widely they are used; a group also captures the dependencies of its packages unless a group
@@ -42,6 +46,42 @@ const removeRemoteFonts = (): Plugin => ({
   },
 });
 
+// `import validate from './Schema.json?validator'` gives the validation function of a JSON schema; it is generated here,
+// as compiling the schema in the browser would need eval, which the content security policy does not allow
+const jsonSchemaValidators = (): Plugin => {
+  const query = '?validator';
+  const prefix = '\0json-schema-validator:';
+  return {
+    name: 'json-schema-validators',
+    enforce: 'pre',
+    async resolveId(source, importer) {
+      if (!source.endsWith(`.json${query}`)) {
+        return null;
+      }
+      const resolved = await this.resolve(source.slice(0, -query.length), importer);
+      // vite does not resolve the imports of modules named .json
+      return resolved && `${prefix}${resolved.id}.js`;
+    },
+    async load(id) {
+      if (!id.startsWith(prefix)) {
+        return null;
+      }
+      const file = id.slice(prefix.length, -'.js'.length);
+      this.addWatchFile(file);
+      const ajv = new Ajv({ code: { source: true, esm: true } });
+      addFormats.default(ajv);
+      const validate = ajv.compile(JSON.parse(await readFile(file, 'utf8')));
+      // ajv refers to its helpers and formats with require, also in ES modules
+      const imports: string[] = [];
+      const code = standaloneCode.default(ajv, validate).replace(/\brequire\(("[^"]+")\)/g, (_, name: string) => {
+        imports.push(`import * as required${imports.length} from ${name};`);
+        return `required${imports.length - 1}`;
+      });
+      return { code: `${imports.join('\n')}\n${code}`, map: null, moduleType: 'js' };
+    },
+  };
+};
+
 // https://vite.dev/config/
 export default defineConfig({
   root: 'frontend',
@@ -62,7 +102,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [react(), removeRemoteFonts()],
+  plugins: [react(), removeRemoteFonts(), jsonSchemaValidators()],
   server: {
     proxy: {
       '^/api/': {
