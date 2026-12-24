@@ -36,7 +36,7 @@ working directory is ignored by git, so keep local and production settings there
 spring.datasource.url=jdbc:mariadb://localhost/abstracts
 spring.datasource.username=abstracts
 spring.datasource.password=secret
-spring.jpa.hibernate.ddl-auto=update
+spring.jpa.hibernate.ddl-auto=validate
 
 app.url=http://localhost:5173
 app.admins=admin@example.com
@@ -79,6 +79,12 @@ backend log instead of being sent.
 GitHub Actions runs the tests, the linting and the format checks for pull requests and for pushes to `main`.
 
 VS Code formats Java files on save with the same Eclipse profile and the frontend with Biome (see `.vscode`).
+
+### Changing the database schema
+
+When an entity changes, add a script such as `src/main/resources/db/migration/V2__add_column.sql` with the matching
+`ALTER TABLE` statements. Never edit a script that was released, as Flyway refuses to start when an applied script
+changed. The scripts have to work for MariaDB, MySQL and H2, as the tests run them on H2.
 
 ### Updating dependencies
 
@@ -126,15 +132,20 @@ Spring settings that matter in production:
 | Setting | Description |
 | --- | --- |
 | `spring.datasource.url`, `.username`, `.password` | Database connection. |
-| `spring.jpa.hibernate.ddl-auto=update` | Keeps the database schema in step with the entities, see below. |
+| `spring.jpa.hibernate.ddl-auto=validate` | Checks on startup that the database schema fits the entities, see below. |
 | `spring.mail.host`, `.port`, `.username`, `.password` and `spring.mail.properties.*` | SMTP server. The host defaults to `localhost`. |
 | `server.servlet.session.cookie.secure=true` | Sends the session cookie over HTTPS only. |
 | `server.request.header.forwarded.strategy=web-server` | Takes the client address from the `X-Forwarded-For` header of a reverse proxy, see below. |
 
 ## Deployment
 
-The database schema is updated by Hibernate on startup (`spring.jpa.hibernate.ddl-auto=update`), which adds missing
-tables and columns but never drops or changes existing ones. Back up the database before deploying a new version.
+Flyway updates the database schema on startup with the scripts in `src/main/resources/db/migration` that have not been
+applied yet, and records them in the table `flyway_schema_history`. A database that Hibernate created before the scripts
+were introduced is taken to be at version 1, and is updated from there. Back up the database before deploying a new
+version.
+
+With `spring.jpa.hibernate.ddl-auto=validate` the application does not start if the schema does not fit the entities.
+Replace the value `update` of earlier versions, as Hibernate would otherwise still change the schema on its own.
 
 Check the production `application.properties` before starting a new version:
 
