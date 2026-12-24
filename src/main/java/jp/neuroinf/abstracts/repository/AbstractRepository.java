@@ -14,8 +14,9 @@ public interface AbstractRepository extends JpaRepository<Abstract, String> {
 
   Abstract findFirstByUuid(String uuid);
 
-  @Query("SELECT a FROM Abstract a JOIN a.abstractOwners o JOIN a.conference c WHERE o.owner.uuid = :accountUuid"
-      + " ORDER BY c.startDate DESC, a.ctime DESC")
+  // the group is fetched here, as the side without the foreign key would otherwise need a statement for each abstract
+  @Query("SELECT a FROM Abstract a JOIN a.abstractOwners o JOIN a.conference c LEFT JOIN FETCH a.abstractAbstractGroup"
+      + " WHERE o.owner.uuid = :accountUuid ORDER BY c.startDate DESC, a.ctime DESC")
   List<Abstract> findByOwner(@Param("accountUuid") String accountUuid);
 
   @Query("SELECT COUNT(a) > 0 FROM Abstract a JOIN a.abstractOwners o WHERE a.conference.uuid = :conferenceUuid"
