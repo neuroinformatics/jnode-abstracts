@@ -17,7 +17,7 @@ import {
   ApiFigureUpdate,
 } from '../../api/abstractApi';
 import { ApiConferenceAllAbstractList } from '../../api/conferenceApi';
-import { getApiErrorMessage } from '../../api/utilities';
+import { getApiErrorMessage, getApiErrorStatusCode } from '../../api/utilities';
 import type { RootState } from '../../app/store';
 import type { NormalizedState } from '../../common/normalizedState';
 import type { AbstractEntity, AbstractSimpleEntity, StateLogState } from '../../entities/abstract';
@@ -109,7 +109,7 @@ export const createAbstract = createAsyncThunk<
 export const updateAbstract = createAsyncThunk<
   AbstractEntity,
   { uuid: string; content: AbstractEditParams },
-  { rejectValue: string }
+  { rejectValue: string; rejectedMeta: { status: number } }
 >('abstract/update', async (params, thunkApi) => {
   const { uuid, content } = params;
   try {
@@ -117,7 +117,7 @@ export const updateAbstract = createAsyncThunk<
     return abstract;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);
-    return thunkApi.rejectWithValue(message);
+    return thunkApi.rejectWithValue(message, { status: getApiErrorStatusCode(e) });
   }
 });
 
@@ -252,16 +252,16 @@ export const updateAbstractState = createAsyncThunk<
 
 export const updateAbstractPublication = createAsyncThunk<
   AbstractEntity,
-  { uuid: string; abstractGroupUuid: string | null; num: number; doi: string },
-  { rejectValue: string }
+  { uuid: string; abstractGroupUuid: string | null; num: number; doi: string; version: number },
+  { rejectValue: string; rejectedMeta: { status: number } }
 >('abstract/publication/update', async (params, thunkApi) => {
-  const { uuid, abstractGroupUuid, num, doi } = params;
+  const { uuid, abstractGroupUuid, num, doi, version } = params;
   try {
-    const abstract = await ApiAbstractPublicationUpdate(uuid, abstractGroupUuid, num, doi, thunkApi.signal);
+    const abstract = await ApiAbstractPublicationUpdate(uuid, abstractGroupUuid, num, doi, version, thunkApi.signal);
     return abstract;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);
-    return thunkApi.rejectWithValue(message);
+    return thunkApi.rejectWithValue(message, { status: getApiErrorStatusCode(e) });
   }
 });
 

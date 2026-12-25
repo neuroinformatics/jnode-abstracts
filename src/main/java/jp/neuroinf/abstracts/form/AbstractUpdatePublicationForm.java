@@ -20,4 +20,7 @@ public class AbstractUpdatePublicationForm {
 
   private String doi;
 
+  // version of the abstract the changes are based on
+  private Integer version;
+
 }

@@ -75,6 +75,7 @@ export interface AbstractEntity extends AbstractSimpleEntity {
   reasonForTalk: string | null; // given to the editors of the abstract only
   ctime: string; // ISO8601
   mtime: string; // ISO8601
+  version: number; // increases with each change
   stateLogs: StateLogEntity[];
   owners: UserSimpleEntity[];
 }

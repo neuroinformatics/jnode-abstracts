@@ -1,6 +1,9 @@
 import { HTTPError } from 'ky';
 import type { ApiExceptionResponse } from '../entities/api';
 
+// someone else changed the data since it was loaded
+export const HTTP_STATUS_CONFLICT = 409;
+
 export const getApiErrorMessage = async (e: unknown): Promise<string> => {
   const error = e as Error | HTTPError;
   if (error.name === 'AbortError') {

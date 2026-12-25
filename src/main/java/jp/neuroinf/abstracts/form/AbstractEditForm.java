@@ -43,6 +43,9 @@ public class AbstractEditForm {
 
   private String abstractGroupUuid;
 
+  // version of the abstract the changes are based on, not used for new abstracts
+  private Integer version;
+
   @NotNull
   @Size(max = MAX_ITEMS)
   private List<@Valid AuthorForm> authors = new ArrayList<>();

@@ -2,6 +2,7 @@ package jp.neuroinf.abstracts.controller;
 
 import static jp.neuroinf.abstracts.support.TestData.login;
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -19,6 +20,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,12 +30,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import jp.neuroinf.abstracts.entity.Account;
 import jp.neuroinf.abstracts.entity.Conference;
 import jp.neuroinf.abstracts.entity.Topic;
+import jp.neuroinf.abstracts.repository.AbstractRepository;
 import jp.neuroinf.abstracts.repository.ConferenceRepository;
 import jp.neuroinf.abstracts.support.IntegrationTest;
 import jp.neuroinf.abstracts.support.TestData;
@@ -57,6 +65,12 @@ class SubmissionApiTest {
 
   @Autowired
   private ConferenceRepository conferenceRepository;
+
+  @Autowired
+  private AbstractRepository abstractRepository;
+
+  @Autowired
+  private PlatformTransactionManager transactionManager;
 
   @Value("${app.path.figures}")
   private String pathFigures;
@@ -100,6 +114,112 @@ class SubmissionApiTest {
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     return this.jsonMapper.readTree(body).get("uuid").asString();
+  }
+
+  private JsonNode retrieve(String uuid) throws Exception {
+    return this.jsonMapper.readTree(this.mockMvc.perform(get("/api/abstracts/{uuid}", uuid).with(login(this.chair)))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+  }
+
+  private String version(String uuid) throws Exception {
+    return retrieve(uuid).get("version").asString();
+  }
+
+  private String withVersion(String version, Map<String, Object> content) {
+    Map<String, Object> versioned = new HashMap<>(content);
+    versioned.put("version", version);
+    return this.jsonMapper.writeValueAsString(versioned);
+  }
+
+  private String withCurrentVersion(String uuid, Map<String, Object> content) throws Exception {
+    return withVersion(version(uuid), content);
+  }
+
+  private ResultActions update(Account account, String uuid, String json) throws Exception {
+    return this.mockMvc.perform(put("/api/abstracts/{uuid}", uuid)
+        .contentType(MediaType.APPLICATION_JSON).content(json).with(login(account)).with(csrf()));
+  }
+
+  @Test
+  void changesOfOthersAreNotOverwritten() throws Exception {
+    String uuid = create(content("Title", "Text"));
+    String version = version(uuid);
+    // changes only the authors, which are not part of the abstract row
+    Map<String, Object> otherAuthors = new HashMap<>(content("Title", "Text"));
+    otherAuthors.put("authors", List.of(Map.of("firstName", "Carol", "lastName", "Solo", "affiliations", List.of(0))));
+    String saved = update(this.chair, uuid, withVersion(version, otherAuthors))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    update(this.author, uuid, withVersion(version, content("Stale title", "Text")))
+        .andExpect(status().isConflict())
+        .andExpect(status().reason(containsString("Someone else")));
+    update(this.author, uuid, this.jsonMapper.writeValueAsString(content("Without version", "Text")))
+        .andExpect(status().isConflict());
+    JsonNode current = retrieve(uuid);
+    assertEquals("Title", current.get("title").asString());
+    assertEquals("Carol", current.get("authors").get(0).get("firstName").asString());
+    // the version in the response is the one to continue with
+    update(this.chair, uuid, withVersion(this.jsonMapper.readTree(saved).get("version").asString(),
+        content("Next title", "Text")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("Next title"));
+  }
+
+  @Test
+  void publicationFieldsOfOthersAreNotOverwritten() throws Exception {
+    String uuid = create(content("Title", "Text"));
+    String version = version(uuid);
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", uuid)
+        .param("version", version).param("number", "1").param("doi", "10.1234/abc")
+        .with(login(this.chair)).with(csrf()))
+        .andExpect(status().isOk());
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", uuid)
+        .param("version", version).param("number", "2")
+        .with(login(this.chair)).with(csrf()))
+        .andExpect(status().isConflict());
+    assertEquals("10.1234/abc", retrieve(uuid).get("doi").asString());
+  }
+
+  @Test
+  void figuresAndOwnersCanBeChangedWhileEditing() throws Exception {
+    String uuid = create(content("Title", "Text"));
+    String version = version(uuid);
+    this.mockMvc.perform(multipart("/api/abstracts/{uuid}/figures", uuid)
+        .file(new MockMultipartFile("file", "figure.png", "image/png", TestData.PNG)).param("caption", "Caption")
+        .with(login(this.author)).with(csrf()))
+        .andExpect(status().isOk());
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid)
+        .param("owners", this.author.getMail()).param("owners", this.chair.getMail())
+        .with(login(this.author)).with(csrf()))
+        .andExpect(status().isOk());
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/favorite", uuid).with(login(this.chair)).with(csrf()))
+        .andExpect(status().isOk());
+    update(this.author, uuid, withVersion(version, content("New title", "Text"))).andExpect(status().isOk());
+  }
+
+  @Test
+  void simultaneousRequestsAreAnsweredWithConflict() throws Exception {
+    String uuid = create(content("Title", "Text"));
+    Map<String, Function<Integer, MockHttpServletRequestBuilder>> requests = Map.of(
+        "state", version -> put("/api/abstracts/{uuid}/state", uuid).param("state", "Submitted"),
+        "content", version -> put("/api/abstracts/{uuid}", uuid).contentType(MediaType.APPLICATION_JSON)
+            .content(withVersion(version.toString(), content("Late title", "Text"))));
+    for (var request : requests.entrySet()) {
+      TransactionTemplate transaction = new TransactionTemplate(this.transactionManager);
+      transaction.executeWithoutResult(status -> {
+        status.setRollbackOnly();
+        // this request has read the abstract, when another one changes it
+        Integer version = this.abstractRepository.findFirstByUuid(uuid).getVersion();
+        CompletableFuture.runAsync(() -> new TransactionTemplate(this.transactionManager).executeWithoutResult(
+            s -> this.abstractRepository.findFirstByUuid(uuid).setTitle("Changed for " + request.getKey()))).join();
+        try {
+          this.mockMvc.perform(request.getValue().apply(version).with(login(this.author)).with(csrf()))
+              .andExpect(status().isConflict());
+        } catch (Exception e) {
+          throw new IllegalStateException(request.getKey(), e);
+        }
+      });
+      assertEquals("Changed for " + request.getKey(), retrieve(uuid).get("title").asString());
+    }
   }
 
   @Test
@@ -153,7 +273,7 @@ class SubmissionApiTest {
     Map<String, Object> edited = new java.util.HashMap<>(content("New title", "New text"));
     edited.put("authors", List.of(Map.of("firstName", "Carol", "lastName", "Solo", "affiliations", List.of(0))));
     this.mockMvc.perform(put("/api/abstracts/{uuid}", uuid)
-        .contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(edited))
+        .contentType(MediaType.APPLICATION_JSON).content(withCurrentVersion(uuid, edited))
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.title").value("New title"))
@@ -165,12 +285,12 @@ class SubmissionApiTest {
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isOk());
     this.mockMvc.perform(put("/api/abstracts/{uuid}", uuid)
-        .contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(edited))
+        .contentType(MediaType.APPLICATION_JSON).content(withCurrentVersion(uuid, edited))
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isForbidden());
     // managers can still correct it
     this.mockMvc.perform(put("/api/abstracts/{uuid}", uuid)
-        .contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(edited))
+        .contentType(MediaType.APPLICATION_JSON).content(withCurrentVersion(uuid, edited))
         .with(login(this.chair)).with(csrf()))
         .andExpect(status().isOk());
   }
@@ -320,14 +440,14 @@ class SubmissionApiTest {
     String talk = groups.get(0).get("uuid").asString();
     String poster = groups.get(1).get("uuid").asString();
     String uuid = create(content("Title", "Text"));
-    this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", uuid)
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", uuid).param("version", version(uuid))
         .param("abstractGroupUuid", poster).param("number", "15")
         .with(login(this.chair)).with(csrf()))
         .andExpect(status().isOk());
     Map<String, Object> edited = new java.util.HashMap<>(content("Title", "Text"));
     edited.put("abstractGroupUuid", talk);
     this.mockMvc.perform(put("/api/abstracts/{uuid}", uuid)
-        .contentType(MediaType.APPLICATION_JSON).content(this.jsonMapper.writeValueAsString(edited))
+        .contentType(MediaType.APPLICATION_JSON).content(withCurrentVersion(uuid, edited))
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.abstractGroupUuid").value(talk))

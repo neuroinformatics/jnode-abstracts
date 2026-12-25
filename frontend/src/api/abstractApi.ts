@@ -29,6 +29,7 @@ export const ApiAbstractPublicationUpdate = async (
   abstractGroupUuid: string | null,
   num: number,
   doi: string,
+  version: number,
   signal: AbortSignal,
 ): Promise<AbstractEntity> => {
   // status code: 200
@@ -37,6 +38,7 @@ export const ApiAbstractPublicationUpdate = async (
     formData.append('abstractGroupUuid', abstractGroupUuid);
   }
   formData.append('number', String(num));
+  formData.append('version', String(version));
   if (doi.length > 0) {
     formData.append('doi', doi);
   }
@@ -48,6 +50,7 @@ export const ApiAbstractPublicationUpdate = async (
 
 // content of an abstract sent as JSON; authors refer to affiliations by index
 export interface AbstractEditParams {
+  version: number | null; // version the changes are based on, null for a new abstract
   title: string;
   text: string;
   topic: string | null;

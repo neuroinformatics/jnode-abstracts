@@ -2,6 +2,7 @@ import classNames from 'classnames';
 import React from 'react';
 import { Badge, Button, Dropdown, Form, Modal } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
+import { HTTP_STATUS_CONFLICT } from '../../api/utilities';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import GeneralPanel from '../../common/GeneralPanel';
 import LoadingOverlay from '../../common/LoadingOverlay';
@@ -117,8 +118,14 @@ const PublicationModal: React.FC<PublicationModalProps> = (props) => {
           abstractGroupUuid: abstractGroupUuid !== '' ? abstractGroupUuid : null,
           num,
           doi: doi.trim(),
+          version: abstract.version,
         }),
-      );
+      ).then((action) => {
+        if (updateAbstractPublication.rejected.match(action) && action.meta.status === HTTP_STATUS_CONFLICT) {
+          // show the changes of the other manager
+          dispatch(getManagedAbstracts(conference.uuid));
+        }
+      });
       onHide();
     }
   };

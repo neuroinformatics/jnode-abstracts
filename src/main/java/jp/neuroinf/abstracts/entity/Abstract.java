@@ -24,6 +24,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -77,6 +78,11 @@ public class Abstract {
   @Column(name = "mtime", nullable = false)
   @LastModifiedDate
   private LocalDateTime mtime;
+
+  // the lists below do not count as changes of the abstract, see AbstractService.updateAbstract
+  @Version
+  @Column(name = "version", nullable = false)
+  private Integer version;
 
   @ManyToOne
   @JoinColumn(name = "conference_uuid", referencedColumnName = "uuid", nullable = false)
