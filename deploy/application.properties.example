@@ -1,0 +1,35 @@
+# Production settings, installed as /etc/abstracts/application.properties.
+# The file contains passwords: owner root, group abstracts, mode 0640.
+
+# - site
+app.url=https://abstracts.example.com
+# comma separated, every address needs an account
+app.admins=admin@example.com
+# app.read-only=true
+
+# - data, relative paths start at /var/lib/abstracts
+app.path.banners=./banners
+app.path.figures=./figures
+
+# - database, for MySQL jdbc:mysql://localhost/abstracts
+spring.datasource.url=jdbc:mariadb://localhost/abstracts
+spring.datasource.username=abstracts
+spring.datasource.password=CHANGE_ME
+spring.jpa.hibernate.ddl-auto=validate
+
+# - HTTP, behind a reverse proxy on the same host that serves HTTPS and sets X-Forwarded-For
+server.address=127.0.0.1
+server.port=8080
+server.servlet.session.cookie.secure=true
+server.request.header.forwarded.strategy=web-server
+
+# - mail
+app.mail.from.address=abstracts@example.com
+app.mail.from.name=The J-Node Abstract System
+spring.mail.host=localhost
+# spring.mail.host=smtp.example.com
+# spring.mail.port=587
+# spring.mail.username=abstracts
+# spring.mail.password=CHANGE_ME
+# spring.mail.properties.mail.smtp.auth=true
+# spring.mail.properties.mail.smtp.starttls.enable=true

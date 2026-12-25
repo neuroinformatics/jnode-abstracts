@@ -160,6 +160,101 @@ Check the production `application.properties` before starting a new version:
 - `app.read-only=true` while the site should only show published information.
 - The directories of `app.path.banners` and `app.path.figures` are writable by the application.
 
+### Running as a systemd service
+
+`deploy/` contains templates of the unit and of the production settings. They fit RHEL and its rebuilds (AlmaLinux, Rocky
+Linux) from version 9 as well as Debian and Ubuntu, and use these places:
+
+| Path | Content |
+| --- | --- |
+| `/opt/abstracts/abstracts.jar` | The application. |
+| `/etc/abstracts/application.properties` | The settings, including passwords. |
+| `/var/lib/abstracts` | The directories `banners` and `figures`. |
+
+Install Java 17 or later as root. RHEL 10 has only Java 21, which RHEL 9 has, too:
+
+```sh
+# RHEL, AlmaLinux, Rocky Linux
+dnf install java-21-openjdk-headless
+# Debian, Ubuntu (Debian 12: openjdk-17-jre-headless)
+apt install openjdk-21-jre-headless
+
+java -version  # if it shows an older version, choose the new one with "alternatives --config java"
+               # (Debian, Ubuntu: "update-alternatives --config java")
+```
+
+Install the service as root:
+
+```sh
+useradd --system --home-dir /var/lib/abstracts --shell /usr/sbin/nologin abstracts
+install -d /opt/abstracts /etc/abstracts
+install -m 644 target/abstracts-<version>.jar /opt/abstracts/abstracts.jar
+install -m 640 -g abstracts deploy/application.properties.example /etc/abstracts/application.properties
+install -m 644 deploy/abstracts.service /etc/systemd/system/abstracts.service
+```
+
+Edit `/etc/abstracts/application.properties`. When moving an existing installation, stop it and copy its files:
+
+```sh
+install -d -m 750 -o abstracts -g abstracts /var/lib/abstracts
+cp -r <old directory>/banners <old directory>/figures /var/lib/abstracts/
+chown -R abstracts:abstracts /var/lib/abstracts
+```
+
+Then start the service and follow its log:
+
+```sh
+systemctl daemon-reload
+systemctl enable --now abstracts
+journalctl -u abstracts -f
+```
+
+To deploy a new version, back up the database, stop the service, replace the jar and start the service again. Do not
+replace the jar while the application is running. Set Java options or other changes of the unit with
+`systemctl edit abstracts`, for example `Environment=JAVA_OPTS=-Xmx1g` in the section `[Service]`.
+
+### Running behind Apache httpd
+
+`deploy/httpd-abstracts.conf` is a template for Apache httpd 2.4 on the same host. It redirects HTTP to HTTPS and
+forwards the requests to the application on port 8080. It fits the settings in `deploy/application.properties.example`.
+
+Set the host name and the certificate files in the copy of the template before checking and loading it.
+
+On RHEL, AlmaLinux and Rocky Linux:
+
+```sh
+dnf install httpd mod_ssl
+install -m 644 deploy/httpd-abstracts.conf /etc/httpd/conf.d/abstracts.conf
+# edit /etc/httpd/conf.d/abstracts.conf
+
+# SELinux: allow httpd to connect to the application, and label certificate files moved from elsewhere
+setsebool -P httpd_can_network_connect on
+restorecon -Rv /etc/pki/tls
+
+# firewalld: open HTTP and HTTPS, but not the port of the application
+firewall-cmd --permanent --add-service=http --add-service=https
+firewall-cmd --reload
+
+apachectl configtest
+systemctl enable --now httpd
+systemctl reload httpd
+```
+
+On Debian and Ubuntu, where certificates are usually in `/etc/ssl/certs` and `/etc/ssl/private`:
+
+```sh
+apt install apache2
+install -m 644 deploy/httpd-abstracts.conf /etc/apache2/sites-available/abstracts.conf
+# edit /etc/apache2/sites-available/abstracts.conf
+
+a2enmod ssl proxy proxy_http headers
+a2ensite abstracts
+apachectl configtest
+systemctl restart apache2
+```
+
+### Times
+
 Times are stored without time zone. Conference dates and schedules are local times of the venue and are shown as
 they are. Timestamps such as modification times are recorded in UTC, as the application runs in UTC, and are shown
 in the time zone of the browser.

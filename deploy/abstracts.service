@@ -1,0 +1,61 @@
+# systemd unit of the J-Node Abstract System, see "Running as a systemd service" in README.md.
+# Change it for an installation with "systemctl edit abstracts" instead of editing this file.
+
+[Unit]
+Description=J-Node Abstract System
+Documentation=https://github.com/neuroinformatics/jnode-abstracts
+Wants=network-online.target
+# names of services that do not exist on this host are ignored
+After=network-online.target mariadb.service mysql.service mysqld.service
+# give up after 5 failed starts, e.g. because of a wrong setting
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=exec
+User=abstracts
+Group=abstracts
+
+# /var/lib/abstracts, created by systemd, holds the directories banners and figures
+StateDirectory=abstracts
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/abstracts
+UMask=0027
+
+# options of the Java VM, e.g. -Xmx1g
+Environment=JAVA_OPTS=
+# the start fails if the file is missing, instead of using the in-memory database
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/abstracts/abstracts.jar --spring.config.additional-location=file:/etc/abstracts/application.properties
+
+# the Java VM exits with 143 when systemd stops it
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+
+# The application writes only to its state directory and a private /tmp. If app.path.* points to another place, add it
+# with ReadWritePaths=. MemoryDenyWriteExecute= must stay off, as the Java VM compiles code at run time.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectClock=true
+ProtectHostname=true
+ProtectControlGroups=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
