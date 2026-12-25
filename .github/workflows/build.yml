@@ -38,6 +38,17 @@ jobs:
       # includes the frontend build with its type check
       - name: Build and test
         run: ./mvnw -B -ntp clean package
+      # with the application built above and the Google Chrome of the runner
+      - name: Test in a browser
+        run: npm run test:e2e
+      - name: Keep the report of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests
+          path: target/e2e
+          if-no-files-found: ignore
+          retention-days: 7
 
   # the same tests on the supported versions of MariaDB instead of H2
   mariadb:

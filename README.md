@@ -74,11 +74,16 @@ backend log instead of being sent.
 | `./mvnw test -Pmariadb` | Run the same tests on MariaDB 10.11 in a container, see below. |
 | `./mvnw spotless:apply` | Format the Java sources (profile in `eclipse-formatter.xml`). |
 | `./mvnw spotless:check` | Check the format of the Java sources. |
+| `npm run test:e2e` | Test the packaged application in a browser, see below. |
 | `npm run lint` | Lint and check the format of the frontend with Biome. |
 | `npm run format` | Fix the lint findings and format the frontend with Biome. |
 
 GitHub Actions runs the tests, the linting and the format checks for pull requests and for pushes to `main`. It runs the
 tests on H2 and on each supported version of MariaDB.
+
+The browser tests in `e2e` need Google Chrome and the application packaged with `./mvnw clean package`. They start it on
+port 8099 with an empty in-memory database and the accounts in `e2e/db`, and ignore `application.properties` in the
+working directory. The report is written to `target/e2e/report`.
 
 The profile `mariadb` needs Docker or Podman. Choose another version with `-Dtest.mariadb.version=12.3`, and add
 `-Dskip.npm -Dskip.installnodenpm` to skip the frontend build. For Podman without root:
@@ -296,6 +301,7 @@ frontend/src
   features/     pages and Redux slices by feature (abstract, account, conference, user)
   api/          API clients
   entities/     types of the API data
+e2e/            browser tests of the packaged application
 scripts/        build helpers, e.g. copying MathJax so that the site serves it itself
 ```
 
