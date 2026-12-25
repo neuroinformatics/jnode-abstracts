@@ -22,7 +22,7 @@ follows the design of GCA-Web and took over its data.
 - JDK 17 or later
 - Node.js 26 and npm for frontend development. The Maven build downloads its own Node.js, so building the jar needs
   only the JDK.
-- MariaDB or MySQL for production and for development with real data
+- MariaDB or MySQL for production and for development with real data. The tests run on MariaDB 10.11, 11.8 and 12.3.
 
 ## Development
 
@@ -71,20 +71,31 @@ backend log instead of being sent.
 | Command | Purpose |
 | --- | --- |
 | `./mvnw test` | Run the backend tests against an in-memory database. They ignore `application.properties` in the working directory. |
+| `./mvnw test -Pmariadb` | Run the same tests on MariaDB 10.11 in a container, see below. |
 | `./mvnw spotless:apply` | Format the Java sources (profile in `eclipse-formatter.xml`). |
 | `./mvnw spotless:check` | Check the format of the Java sources. |
 | `npm run lint` | Lint and check the format of the frontend with Biome. |
 | `npm run format` | Fix the lint findings and format the frontend with Biome. |
 
-GitHub Actions runs the tests, the linting and the format checks for pull requests and for pushes to `main`.
+GitHub Actions runs the tests, the linting and the format checks for pull requests and for pushes to `main`. It runs the
+tests on H2 and on each supported version of MariaDB.
+
+The profile `mariadb` needs Docker or Podman. Choose another version with `-Dtest.mariadb.version=11.8`, and add
+`-Dskip.npm -Dskip.installnodenpm` to skip the frontend build. For Podman without root:
+
+```sh
+systemctl --user start podman.socket
+export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
+export TESTCONTAINERS_RYUK_DISABLED=true
+```
 
 VS Code formats Java files on save with the same Eclipse profile and the frontend with Biome (see `.vscode`).
 
 ### Changing the database schema
 
-When an entity changes, add a script such as `src/main/resources/db/migration/V2__add_column.sql` with the matching
+When an entity changes, add a script such as `src/main/resources/db/migration/V3__add_column.sql` with the matching
 `ALTER TABLE` statements. Never edit a script that was released, as Flyway refuses to start when an applied script
-changed. The scripts have to work for MariaDB, MySQL and H2, as the tests run them on H2.
+changed. The scripts have to work for MariaDB, MySQL and H2, as the tests run them on H2 and MariaDB.
 
 ### Updating dependencies
 
@@ -146,6 +157,10 @@ version.
 
 With `spring.jpa.hibernate.ddl-auto=validate` the application does not start if the schema does not fit the entities.
 Replace the value `update` of earlier versions, as Hibernate would otherwise still change the schema on its own.
+
+When moving the database to another server, create it with the collation of its tables, for example with
+`CREATE DATABASE abstracts CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci`. The default differs between the versions of
+MariaDB, and new tables cannot refer to tables with another collation.
 
 Check the production `application.properties` before starting a new version:
 

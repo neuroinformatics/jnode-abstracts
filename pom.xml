@@ -269,4 +269,39 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!-- run the tests on MariaDB, which Testcontainers starts in a container -->
+		<profile>
+			<id>mariadb</id>
+			<properties>
+				<!-- tag of the image; mariadb.version is the version of the JDBC driver -->
+				<test.mariadb.version>10.11</test.mariadb.version>
+			</properties>
+			<dependencies>
+				<dependency>
+					<groupId>org.testcontainers</groupId>
+					<artifactId>testcontainers-mariadb</artifactId>
+					<scope>test</scope>
+				</dependency>
+			</dependencies>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<systemPropertyVariables>
+								<!-- one container for all tests, kept until they end -->
+								<test.datasource.url>jdbc:tc:mariadb:${test.mariadb.version}:///abstracts?TC_DAEMON=true</test.datasource.url>
+								<test.datasource.username>test</test.datasource.username>
+								<test.datasource.password>test</test.datasource.password>
+								<test.ddl-auto>validate</test.ddl-auto>
+							</systemPropertyVariables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 </project>
