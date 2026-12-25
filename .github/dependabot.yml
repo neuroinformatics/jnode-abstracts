@@ -1,0 +1,55 @@
+# Pull requests with updates of the direct dependencies, once a month. Minor and patch updates come together in one pull
+# request for each ecosystem, and major updates in one of their own.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Asia/Tokyo
+    # leave time to find out about broken releases, does not delay security updates
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+    groups:
+      maven:
+        applies-to: version-updates
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+    groups:
+      npm:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    # the same as in .ncurc.js, see there for the reasons
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: sass-embedded
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        applies-to: version-updates
+        update-types: [minor, patch]

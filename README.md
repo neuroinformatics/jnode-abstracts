@@ -99,6 +99,10 @@ changed. The scripts have to work for MariaDB, MySQL and H2, as the tests run th
 
 ### Updating dependencies
 
+Dependabot opens pull requests with updates of the direct dependencies once a month, see `.github/dependabot.yml`. GitHub
+Actions tests them like any other pull request. After an update of Biome, run `npx biome migrate --write`. These commands
+update the rest, or everything at once:
+
 ```sh
 npx npm-check-updates -u  # raise the versions in package.json, with the targets in .ncurc.js
 npm update                # also update the indirect dependencies locked in package-lock.json
@@ -108,7 +112,8 @@ npm audit
 
 `npm install` keeps the indirect dependencies at their locked versions, so run `npm update` before working around
 findings of `npm audit` with `overrides`. The Spring Boot parent manages the versions of the Java dependencies, and
-`nodeVersion` in `pom.xml` sets the Node.js used by the build.
+`nodeVersion` in `pom.xml` sets the Node.js used by the build, which Dependabot does not update. Packages kept on a major
+version are listed both in `.ncurc.js` and in `.github/dependabot.yml`.
 
 ## Building
 
