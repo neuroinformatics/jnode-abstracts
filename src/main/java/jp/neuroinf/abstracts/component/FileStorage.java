@@ -6,6 +6,8 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.InputStreamSource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -22,6 +24,8 @@ import jp.neuroinf.abstracts.core.AppException.Reason;
 @Component
 public class FileStorage {
 
+  private static final Logger LOGGER = LoggerFactory.getLogger(FileStorage.class);
+
   public byte[] read(String directory, String name) throws IOException {
     return Files.readAllBytes(new File(directory, name).toPath());
   }
@@ -32,8 +36,8 @@ public class FileStorage {
       Files.createDirectories(target.getParentFile().toPath());
       Files.copy(inputStream, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
     } catch (IOException e) {
-      e.printStackTrace();
-      throw new AppException(Reason.FAILED, "Failed to save the file");
+      LOGGER.error("Failed to save the file {}", target, e);
+      throw new AppException(Reason.FAILED, "Failed to save the file", e);
     }
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
       TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -63,7 +67,7 @@ public class FileStorage {
 
   private void deleteNow(File target) {
     if (target.exists() && !target.delete()) {
-      System.err.println("Failed to delete file: " + target.getPath());
+      LOGGER.warn("Failed to delete the file {}", target);
     }
   }
 

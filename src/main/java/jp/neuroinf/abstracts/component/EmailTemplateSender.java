@@ -1,9 +1,13 @@
 package jp.neuroinf.abstracts.component;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -19,6 +23,8 @@ import jp.neuroinf.abstracts.core.AppProperties;
 
 @Component
 public class EmailTemplateSender {
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(EmailTemplateSender.class);
 
   private final JavaMailSender javaMailSender;
   private final AppProperties appProperties;
@@ -48,18 +54,20 @@ public class EmailTemplateSender {
       messageHelper.setSubject(subject);
       messageHelper.setText(text);
     } catch (MessagingException | UnsupportedEncodingException e) {
-      e.printStackTrace();
+      LOGGER.error("Failed to create the mail {}", template, e);
       return false;
     }
     final boolean mock = appProperties.getMailMock();
     try {
       if (mock) {
-        message.writeTo(System.out);
+        final ByteArrayOutputStream content = new ByteArrayOutputStream();
+        message.writeTo(content);
+        LOGGER.info("Mail not sent, as app.mail.mock is set:\n{}", content.toString(StandardCharsets.UTF_8));
       } else {
         this.javaMailSender.send(message);
       }
     } catch (MailException | MessagingException | IOException e) {
-      e.printStackTrace();
+      LOGGER.error("Failed to send the mail {}", template, e);
       return false;
     }
     return true;
