@@ -41,10 +41,10 @@ const DashboardConferenceTabInfo: React.FC<DashboardConferenceTabProps> = (props
   const onSubmitJson = React.useCallback<React.FormEventHandler<HTMLFormElement>>(
     (e) => {
       e.preventDefault();
-      dispatch(updateConferenceInfo({ uuid: conference.uuid, info: info.trim() }));
+      dispatch(updateConferenceInfo({ uuid: conference.uuid, info: info.trim(), version: conference.version }));
       setIsChanged(false);
     },
-    [conference.uuid, dispatch, info],
+    [conference.uuid, conference.version, dispatch, info],
   );
 
   return (

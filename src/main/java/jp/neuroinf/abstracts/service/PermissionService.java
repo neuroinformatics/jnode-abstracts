@@ -1,10 +1,10 @@
 package jp.neuroinf.abstracts.service;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import jp.neuroinf.abstracts.core.AccountDetails;
+import jp.neuroinf.abstracts.core.AppException;
+import jp.neuroinf.abstracts.core.AppException.Reason;
 import jp.neuroinf.abstracts.core.AppProperties;
 import jp.neuroinf.abstracts.entity.Abstract;
 import jp.neuroinf.abstracts.entity.AbstractState;
@@ -51,10 +51,10 @@ public class PermissionService {
     return !this.appProperties.getReadOnly() || isAdmin(account) ? account : null;
   }
 
-  public Account requireAccount(AccountDetails user) throws ResponseStatusException {
+  public Account requireAccount(AccountDetails user) throws AppException {
     Account account = findAccount(user);
     if (account == null) {
-      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, RESPONSE_MESSAGE_LOGIN_REQUIRED);
+      throw new AppException(Reason.LOGIN_REQUIRED, RESPONSE_MESSAGE_LOGIN_REQUIRED);
     }
     return account;
   }
@@ -63,10 +63,10 @@ public class PermissionService {
     return account != null && this.appProperties.getAdmins().contains(account.getMail());
   }
 
-  public Account requireAdmin(AccountDetails user) throws ResponseStatusException {
+  public Account requireAdmin(AccountDetails user) throws AppException {
     Account account = requireAccount(user);
     if (!isAdmin(account)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, RESPONSE_MESSAGE_NO_PRIVILEGES);
+      throw new AppException(Reason.FORBIDDEN, RESPONSE_MESSAGE_NO_PRIVILEGES);
     }
     return account;
   }
@@ -78,9 +78,9 @@ public class PermissionService {
     return isAdmin(account) || conference.isOwner(account);
   }
 
-  public void requireConferenceManager(Conference conference, Account account) throws ResponseStatusException {
+  public void requireConferenceManager(Conference conference, Account account) throws AppException {
     if (!isConferenceManager(conference, account)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, RESPONSE_MESSAGE_NO_PRIVILEGES);
+      throw new AppException(Reason.FORBIDDEN, RESPONSE_MESSAGE_NO_PRIVILEGES);
     }
   }
 

@@ -16,5 +16,6 @@ ALTER TABLE abstract_abstract_group ADD CONSTRAINT FK5dqb1fb6gybtdpqdg7epyq1gr F
 UPDATE conference SET has_presentation_prefs = FALSE WHERE has_presentation_prefs IS NULL;
 ALTER TABLE conference MODIFY COLUMN has_presentation_prefs bit NOT NULL;
 
--- counts the changes of an abstract, to notice when two people edit it at the same time
+-- count the changes of an abstract or a conference, to notice when two people edit it at the same time
 ALTER TABLE abstract ADD COLUMN version int NOT NULL DEFAULT 0;
+ALTER TABLE conference ADD COLUMN version int NOT NULL DEFAULT 0;

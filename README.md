@@ -132,6 +132,7 @@ Application settings:
 | `app.url` | `http://localhost:8080` | Base URL of the site, used for links in mails. |
 | `app.admins` | (none) | Comma separated mail addresses of the site admins. |
 | `app.read-only` | `false` | Only site admins can log in, everyone else just reads the published information. |
+| `app.signing-key` | (random) | Secret key that signs the links in mails, at least 32 characters. With the default, links that were already sent stop working when the application restarts. |
 | `app.path.banners` | `./banners` | Directory of the conference logos and thumbnails. |
 | `app.path.figures` | `./figures` | Directory of the abstract figures. |
 | `app.mail.mock` | `false` | Write mails to the log instead of sending them, for development only. |
@@ -166,6 +167,8 @@ Check the production `application.properties` before starting a new version:
 
 - `app.admins` is set, and every listed address has an account. Without it the site has no admins.
 - `app.url` is the public URL of the site.
+- `app.signing-key` is a random secret, for example from `openssl rand -hex 32`, so that the links to reset passwords and
+  confirm mail addresses still work after a restart. Several instances behind one address need the same key.
 - The `spring.mail.*` settings point to the SMTP server, and `app.mail.mock` is not `true`.
 - `server.servlet.session.cookie.secure=true` if the site is served over HTTPS.
 - `server.request.header.forwarded.strategy=web-server` if the site runs behind a reverse proxy that sets

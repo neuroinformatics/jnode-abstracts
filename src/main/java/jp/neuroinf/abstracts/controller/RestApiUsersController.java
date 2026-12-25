@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -53,66 +52,66 @@ public class RestApiUsersController {
   }
 
   @GetMapping("")
-  public List<AccountDto> listUsers(@AuthenticationPrincipal AccountDetails user) throws ResponseStatusException {
+  public List<AccountDto> listUsers(@AuthenticationPrincipal AccountDetails user) {
     return this.accountService.listAccounts(user);
   }
 
   @PostMapping("")
-  public AccountDto createUser(@AuthenticationPrincipal AccountDetails user, @Valid UsersCreateForm form)
-      throws ResponseStatusException {
+  public AccountDto createUser(@AuthenticationPrincipal AccountDetails user, @Valid UsersCreateForm form) {
     return this.accountService.createAccount(user, form);
   }
 
   @GetMapping("/current")
-  public AccountDto getCurrentUser(@AuthenticationPrincipal AccountDetails user) throws ResponseStatusException {
+  public AccountDto getCurrentUser(@AuthenticationPrincipal AccountDetails user) {
     return this.accountService.getCurrentUser(user);
   }
 
   @GetMapping("/current/abstracts")
-  public List<AbstractDto> listCurrentUserAbstracts(@AuthenticationPrincipal AccountDetails user)
-      throws ResponseStatusException {
+  public List<AbstractDto> listCurrentUserAbstracts(@AuthenticationPrincipal AccountDetails user) {
     return this.abstractService.getOwnAbstracts(user);
   }
 
   @GetMapping("/current/favorites")
-  public List<AbstractSimpleDto> listCurrentUserFavorites(@AuthenticationPrincipal AccountDetails user)
-      throws ResponseStatusException {
+  public List<AbstractSimpleDto> listCurrentUserFavorites(@AuthenticationPrincipal AccountDetails user) {
     return this.favoriteService.getFavorites(user);
   }
 
   @GetMapping("/exists")
   public RestSuccessResponseBody userExists(@AuthenticationPrincipal AccountDetails user,
-      @Valid UsersExistsForm form) throws ResponseStatusException {
-    return this.accountService.exists(user, form);
+      @Valid UsersExistsForm form) {
+    this.accountService.exists(user, form);
+    return new RestSuccessResponseBody("found");
   }
 
   @PostMapping("/password/reset/request")
-  public RestSuccessResponseBody requestPasswordReset(@Valid UsersRequestPasswordResetForm form)
-      throws ResponseStatusException {
-    return this.accountService.requestPasswordReset(form);
+  public RestSuccessResponseBody requestPasswordReset(@Valid UsersRequestPasswordResetForm form) {
+    this.accountService.requestPasswordReset(form);
+    return RestSuccessResponseBody.SUCCESS;
   }
 
   @PostMapping("/password/reset")
-  public RestSuccessResponseBody resetPassword(@Valid UsersResetPasswordForm form) throws ResponseStatusException {
-    return this.accountService.resetPassword(form);
+  public RestSuccessResponseBody resetPassword(@Valid UsersResetPasswordForm form) {
+    this.accountService.resetPassword(form);
+    return RestSuccessResponseBody.SUCCESS;
   }
 
   @PostMapping("/email/confirm")
-  public RestSuccessResponseBody confirmEmail(@Valid UsersConfirmEmailForm form) throws ResponseStatusException {
-    return this.accountService.confirmEmail(form);
+  public RestSuccessResponseBody confirmEmail(@Valid UsersConfirmEmailForm form) {
+    this.accountService.confirmEmail(form);
+    return RestSuccessResponseBody.SUCCESS;
   }
 
   @PutMapping("/{uuid}")
   public AccountDto updateUser(@AuthenticationPrincipal AccountDetails user, @PathVariable("uuid") String uuid,
-      @Valid UsersUpdateForm form) throws ResponseStatusException {
+      @Valid UsersUpdateForm form) {
     return this.accountService.updateAccount(user, uuid, form);
   }
 
   @PutMapping("/{uuid}/password")
   public RestSuccessResponseBody changePassword(@AuthenticationPrincipal AccountDetails user,
       @PathVariable("uuid") String uuid, @Valid UsersChangePasswordForm form, HttpServletRequest request,
-      HttpServletResponse response) throws ResponseStatusException {
-    final RestSuccessResponseBody body = this.accountService.changePassword(user, uuid, form);
+      HttpServletResponse response) {
+    this.accountService.changePassword(user, uuid, form);
     if (user.getUuid().equals(uuid)) {
       // sessions with the old password lose their access, so keep the current one with the new password
       final AccountDetails details = this.accountService.findAccountDetails(uuid);
@@ -122,13 +121,14 @@ public class RestApiUsersController {
       SecurityContextHolder.setContext(context);
       this.securityContextRepository.saveContext(context, request, response);
     }
-    return body;
+    return RestSuccessResponseBody.SUCCESS;
   }
 
   @PutMapping("/{uuid}/email")
   public RestSuccessResponseBody changeEmail(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid, @Valid UsersChangeEmailForm form) throws ResponseStatusException {
-    return this.accountService.changeEmail(user, uuid, form);
+      @PathVariable("uuid") String uuid, @Valid UsersChangeEmailForm form) {
+    this.accountService.changeEmail(user, uuid, form);
+    return RestSuccessResponseBody.SUCCESS;
   }
 
 }

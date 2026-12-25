@@ -107,7 +107,7 @@ const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (pr
   const [thumbnailLink, setThumbnailLink] = React.useState<string>(conference.thumbnail ?? '');
   const [iosApp, setIosApp] = React.useState<string>(conference.iosApp ?? '');
   const [link, setLink] = React.useState<string>(conference.link ?? '');
-  const [description, setDescription] = React.useState<string>(conference.description);
+  const [description, setDescription] = React.useState<string>(conference.description ?? '');
   const [notice, setNotice] = React.useState<string>(conference.notice ?? '');
   const [hasPresentationPrefs, setHasPresentationPrefs] = React.useState<boolean>(conference.hasPresentationPrefs);
   const [topics, setTopics] = React.useState<TopicItem[]>(
@@ -165,6 +165,7 @@ const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (pr
           topics,
           abstractMaxLength,
           abstractMaxFigures,
+          version: conference.version,
         }),
       );
     },
@@ -198,6 +199,7 @@ const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (pr
       conference.startDate,
       conference.endDate,
       conference.deadline,
+      conference.version,
     ],
   );
 

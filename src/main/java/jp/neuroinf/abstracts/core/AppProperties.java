@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import lombok.Data;
+import lombok.ToString;
 
 @Component
 @ConfigurationProperties("app")
@@ -23,6 +24,11 @@ public class AppProperties {
   // only site admins can log in, so that everyone else just reads the published information
   @Value("${app.read-only:false}")
   private Boolean readOnly;
+
+  // signs the links in mails, a random key by default, which makes them invalid when the application restarts
+  @ToString.Exclude
+  @Value("${app.signing-key:}")
+  private String signingKey;
 
   @Value("${app.path.banners:./banners}")
   private String pathBanners;

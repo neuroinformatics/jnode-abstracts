@@ -32,7 +32,7 @@ export interface ConferenceSimpleEntity {
   logo: string | null;
   thumbnail: string | null;
   link: string | null;
-  description: string;
+  description: string | null;
   banners: BannerEntity[];
   isOwner: boolean;
 }
@@ -51,4 +51,5 @@ export interface ConferenceEntity extends ConferenceSimpleEntity {
   owners: UserSimpleEntity[] | null;
   ctime: string; // ISO8601
   mtime: string; // ISO8601
+  version: number; // sent back with changes, to notice those made by others in the meantime
 }

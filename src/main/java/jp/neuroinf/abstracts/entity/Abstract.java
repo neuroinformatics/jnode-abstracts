@@ -25,10 +25,11 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+@Getter
+@Setter
 @Entity
 @EntityListeners(AuditingEntityListener.class)
 @Table(name = "abstract")
@@ -110,7 +111,6 @@ public class Abstract {
 
   @OneToOne(cascade = CascadeType.ALL, mappedBy = "abstract_", orphanRemoval = true)
   @OnDelete(action = OnDeleteAction.CASCADE)
-  @EqualsAndHashCode.Exclude
   private AbstractAbstractGroup abstractAbstractGroup;
 
   @OneToMany(cascade = CascadeType.ALL, mappedBy = "abstract_", orphanRemoval = true)
@@ -124,7 +124,6 @@ public class Abstract {
 
   // mapped here too so that deleting an abstract also removes the favorites rows referring to it
   @OneToMany(cascade = CascadeType.ALL, mappedBy = "abstract_", orphanRemoval = true)
-  @EqualsAndHashCode.Exclude
   private List<AccountFavorites> favorites = new ArrayList<>();
 
   public List<Account> getOwners() {

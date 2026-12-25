@@ -2,14 +2,17 @@ package jp.neuroinf.abstracts.component;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.core.io.InputStreamSource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
+
+import jp.neuroinf.abstracts.core.AppException;
+import jp.neuroinf.abstracts.core.AppException.Reason;
 
 /**
  * Stores uploaded files (banners and figures) named by the uuid of their database row, keeping the files in step
@@ -19,14 +22,18 @@ import org.springframework.web.server.ResponseStatusException;
 @Component
 public class FileStorage {
 
-  public void write(String directory, String name, MultipartFile file) throws ResponseStatusException {
+  public byte[] read(String directory, String name) throws IOException {
+    return Files.readAllBytes(new File(directory, name).toPath());
+  }
+
+  public void write(String directory, String name, InputStreamSource file) throws AppException {
     final File target = new File(directory, name);
-    try {
+    try (InputStream inputStream = file.getInputStream()) {
       Files.createDirectories(target.getParentFile().toPath());
-      file.transferTo(target.toPath());
+      Files.copy(inputStream, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
     } catch (IOException e) {
       e.printStackTrace();
-      throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save the file");
+      throw new AppException(Reason.FAILED, "Failed to save the file");
     }
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
       TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

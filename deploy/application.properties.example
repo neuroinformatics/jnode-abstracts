@@ -6,6 +6,8 @@ app.url=https://abstracts.example.com
 # comma separated, every address needs an account
 app.admins=admin@example.com
 # app.read-only=true
+# signs the links in mails, create one with: openssl rand -hex 32
+app.signing-key=
 
 # - data, relative paths start at /var/lib/abstracts
 app.path.banners=./banners

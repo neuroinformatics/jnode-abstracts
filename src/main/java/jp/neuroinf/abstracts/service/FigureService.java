@@ -1,21 +1,14 @@
 package jp.neuroinf.abstracts.service;
 
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.transaction.Transactional;
 import jp.neuroinf.abstracts.component.FileStorage;
 import jp.neuroinf.abstracts.core.AccountDetails;
 import jp.neuroinf.abstracts.core.AppException;
+import jp.neuroinf.abstracts.core.AppException.Reason;
 import jp.neuroinf.abstracts.core.AppProperties;
 import jp.neuroinf.abstracts.dto.AbstractDto;
 import jp.neuroinf.abstracts.dto.FigureDto;
@@ -29,6 +22,8 @@ import jp.neuroinf.abstracts.utility.ImageUtility;
 
 @Service
 public class FigureService {
+
+  private static final String RESPONSE_MESSAGE_NO_FIGURE_DATA = "no figure data found";
 
   private final FigureRepository figureRepository;
   private final AbstractService abstractService;
@@ -46,31 +41,27 @@ public class FigureService {
   }
 
   @Transactional
-  public FigureDto getFigure(Account account, String uuid) {
-    Figure figure = this.figureRepository.findFirstByUuid(uuid);
-    if (figure == null || !this.permissionService.isAbstractReadable(figure.getAbstract_(), account)) {
-      return null;
-    }
-    return FigureDto.of(figure);
+  public FigureDto getFigure(AccountDetails user, String uuid) throws AppException {
+    return FigureDto.of(requireReadableFigure(user, uuid));
   }
 
   @Transactional
-  public void downloadFigureImage(Account account, String uuid, HttpServletResponse response) throws AppException {
-    FigureDto figure = getFigure(account, uuid);
-    if (figure == null) {
-      throw new AppException("file not found");
-    }
-    String filePath = this.appProperties.getPathFigures() + '/' + uuid;
-    try (InputStream inputStream = new FileInputStream(filePath);
-        OutputStream outputStream = response.getOutputStream();) {
-      byte[] fileByteArray = inputStream.readAllBytes();
-      response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
-      response.setContentLength(fileByteArray.length);
-      outputStream.write(fileByteArray);
-      outputStream.flush();
+  public byte[] getFigureImage(AccountDetails user, String uuid) throws AppException {
+    requireReadableFigure(user, uuid);
+    try {
+      return this.fileStorage.read(this.appProperties.getPathFigures(), uuid);
     } catch (IOException e) {
-      throw new AppException(e);
+      throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_FIGURE_DATA, e);
     }
+  }
+
+  private Figure requireReadableFigure(AccountDetails user, String uuid) throws AppException {
+    final Account account = this.permissionService.findAccount(user);
+    final Figure figure = this.figureRepository.findFirstByUuid(uuid);
+    if (figure == null || !this.permissionService.isAbstractReadable(figure.getAbstract_(), account)) {
+      throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_FIGURE_DATA);
+    }
+    return figure;
   }
 
   /**
@@ -78,16 +69,15 @@ public class FigureService {
    */
   @Transactional
   public AbstractDto uploadFigure(AccountDetails user, String abstractUuid, FigureUploadForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Abstract abstract_ = this.abstractService.requireAbstract(abstractUuid);
     this.abstractService.requireContentEditor(abstract_, account);
     if (abstract_.getFigures().size() >= abstract_.getConference().getAbstractMaxFigures()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+      throw new AppException(Reason.INVALID,
           String.format("Up to %d figures are allowed", abstract_.getConference().getAbstractMaxFigures()));
     }
-    final MultipartFile file = form.getFile();
-    ImageUtility.requireImage(file);
+    ImageUtility.requireImage(form.getFile());
     final Figure figure = new Figure();
     figure.setCaption(form.getCaption().strip());
     figure.setPosition(abstract_.getFigures().stream().mapToInt(Figure::getPosition).max().orElse(-1) + 1);
@@ -95,13 +85,13 @@ public class FigureService {
     abstract_.getFigures().add(figure);
     this.figureRepository.saveAndFlush(figure);
     // write the file last, failing the request (and rolling back the figure row) if it cannot be written
-    this.fileStorage.write(this.appProperties.getPathFigures(), figure.getUuid(), file);
+    this.fileStorage.write(this.appProperties.getPathFigures(), figure.getUuid(), form.getFile());
     return AbstractDto.of(abstract_);
   }
 
   @Transactional
   public AbstractDto updateFigure(AccountDetails user, String uuid, FigureUpdateForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Figure figure = requireFigure(uuid);
     final Abstract abstract_ = figure.getAbstract_();
@@ -112,7 +102,7 @@ public class FigureService {
   }
 
   @Transactional
-  public AbstractDto deleteFigure(AccountDetails user, String uuid) throws ResponseStatusException {
+  public AbstractDto deleteFigure(AccountDetails user, String uuid) throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Figure figure = requireFigure(uuid);
     final Abstract abstract_ = figure.getAbstract_();
@@ -123,10 +113,10 @@ public class FigureService {
     return AbstractDto.of(abstract_);
   }
 
-  private Figure requireFigure(String uuid) throws ResponseStatusException {
+  private Figure requireFigure(String uuid) throws AppException {
     final Figure figure = this.figureRepository.findFirstByUuid(uuid);
     if (figure == null) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no figure data found");
+      throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_FIGURE_DATA);
     }
     return figure;
   }

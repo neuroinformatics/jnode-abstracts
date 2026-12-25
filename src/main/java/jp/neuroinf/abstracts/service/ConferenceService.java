@@ -7,16 +7,16 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jp.neuroinf.abstracts.component.FileStorage;
 import jp.neuroinf.abstracts.core.AccountDetails;
+import jp.neuroinf.abstracts.core.AppException;
+import jp.neuroinf.abstracts.core.AppException.Reason;
 import jp.neuroinf.abstracts.core.AppProperties;
-import jp.neuroinf.abstracts.core.RestSuccessResponseBody;
 import jp.neuroinf.abstracts.dto.AbstractDto;
 import jp.neuroinf.abstracts.dto.AbstractSimpleDto;
 import jp.neuroinf.abstracts.dto.ConferenceDto;
@@ -44,7 +44,6 @@ import jp.neuroinf.abstracts.utility.ImageUtility;
 @Service
 public class ConferenceService {
 
-  private static final String RESPONSE_MESSAGE_SUCCESS = "success";
   private static final String RESPONSE_MESSAGE_NO_CONFERENCE_DATA = "no conference data found";
 
   // initial settings of a new conference, changed later on the conference settings page
@@ -56,18 +55,21 @@ public class ConferenceService {
   private final PermissionService permissionService;
   private final FileStorage fileStorage;
   private final AppProperties appProperties;
+  private final EntityManager entityManager;
 
   public ConferenceService(
       AccountService accountService,
       ConferenceRepository conferenceRepository,
       PermissionService permissionService,
       FileStorage fileStorage,
-      AppProperties appProperties) {
+      AppProperties appProperties,
+      EntityManager entityManager) {
     this.accountService = accountService;
     this.conferenceRepository = conferenceRepository;
     this.permissionService = permissionService;
     this.fileStorage = fileStorage;
     this.appProperties = appProperties;
+    this.entityManager = entityManager;
   }
 
   @Transactional
@@ -79,11 +81,11 @@ public class ConferenceService {
   }
 
   @Transactional
-  public ConferenceDto getConference(AccountDetails user, String uuid) throws ResponseStatusException {
+  public ConferenceDto getConference(AccountDetails user, String uuid) throws AppException {
     Account account = this.permissionService.findAccount(user);
     Conference conference = requireConference(uuid);
     if (!this.permissionService.isConferenceReadable(conference, account)) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, RESPONSE_MESSAGE_NO_CONFERENCE_DATA);
+      throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_CONFERENCE_DATA);
     }
     return ConferenceDto.of(conference, account, this.permissionService.isConferenceManager(conference, account));
   }
@@ -93,11 +95,11 @@ public class ConferenceService {
    */
   @Transactional
   public List<AbstractSimpleDto> getConferenceAbstracts(AccountDetails user, String uuid)
-      throws ResponseStatusException {
+      throws AppException {
     Account account = this.permissionService.findAccount(user);
     Conference conference = requireConference(uuid);
     if (!conference.getIsPublished() && !this.permissionService.isConferenceManager(conference, account)) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no abstracts data found");
+      throw new AppException(Reason.NOT_FOUND, "no abstracts data found");
     }
     return conference.getAbstracts().stream()
         .filter(a -> AbstractState.ACCEPTED.matches(a.getState()))
@@ -109,18 +111,18 @@ public class ConferenceService {
    */
   @Transactional
   public List<AbstractDto> getConferenceAllAbstracts(AccountDetails user, String uuid)
-      throws ResponseStatusException {
+      throws AppException {
     Conference conference = requireManagedConference(user, uuid);
     return conference.getAbstracts().stream().map(AbstractDto::of).toList();
   }
 
   @Transactional
   public ConferenceSimpleDto createConference(AccountDetails user, ConferenceCreateForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account currentUser = this.permissionService.requireAdmin(user);
     final String shortName = form.getShortName().trim();
     if (!this.conferenceRepository.getConferencesByShortName(shortName).isEmpty()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This short name is already taken");
+      throw new AppException(Reason.INVALID, "This short name is already taken");
     }
     final Conference conference = new Conference();
     conference.setIsOpen(false);
@@ -143,7 +145,7 @@ public class ConferenceService {
   }
 
   @Transactional
-  public RestSuccessResponseBody deleteConference(AccountDetails user, String uuid) throws ResponseStatusException {
+  public void deleteConference(AccountDetails user, String uuid) throws AppException {
     this.permissionService.requireAdmin(user);
     final Conference conference = requireConference(uuid);
     final List<String> bannerUuids = conference.getBanners().stream().map(Banner::getUuid).toList();
@@ -156,23 +158,23 @@ public class ConferenceService {
     this.conferenceRepository.flush();
     bannerUuids.forEach(bannerUuid -> this.fileStorage.delete(this.appProperties.getPathBanners(), bannerUuid));
     figureUuids.forEach(figureUuid -> this.fileStorage.delete(this.appProperties.getPathFigures(), figureUuid));
-    return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
   }
 
   @Transactional
-  public RestSuccessResponseBody updateConference(AccountDetails user, String uuid,
-      ConferenceUpdateForm form) throws ResponseStatusException {
-    final Conference conference = requireManagedConference(user, uuid);
+  public void updateConference(AccountDetails user, String uuid,
+      ConferenceUpdateForm form) throws AppException {
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String shortName = form.getShortName().trim();
     final boolean isShortNameTaken = this.conferenceRepository.getConferencesByShortName(shortName).stream()
         .anyMatch(c -> !c.getUuid().equals(conference.getUuid()));
     if (isShortNameTaken) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This short name is already taken");
+      throw new AppException(Reason.INVALID, "This short name is already taken");
     }
-    for (MultipartFile file : new MultipartFile[]{form.getLogoFile(), form.getThumbnailFile()}) {
-      if (file != null && !file.isEmpty()) {
-        ImageUtility.requireImage(file);
-      }
+    if (form.hasLogoFile()) {
+      ImageUtility.requireImage(form.getLogoFile());
+    }
+    if (form.hasThumbnailFile()) {
+      ImageUtility.requireImage(form.getThumbnailFile());
     }
     conference.setIsOpen(form.getIsOpen());
     conference.setIsPublished(form.getIsPublished());
@@ -203,7 +205,7 @@ public class ConferenceService {
         conference.getBanners().remove(banner.get());
       }
     }
-    if (form.getLogoFile() != null && !form.getLogoFile().isEmpty()) {
+    if (form.hasLogoFile()) {
       final Banner banner = new Banner();
       banner.setType("logo");
       banner.setConference(conference);
@@ -216,7 +218,7 @@ public class ConferenceService {
         conference.getBanners().remove(banner.get());
       }
     }
-    if (form.getThumbnailFile() != null && !form.getThumbnailFile().isEmpty()) {
+    if (form.hasThumbnailFile()) {
       final Banner banner = new Banner();
       banner.setType("thumbnail");
       banner.setConference(conference);
@@ -225,20 +227,19 @@ public class ConferenceService {
     this.conferenceRepository.saveAndFlush(conference);
     // register banner files, failing the request (and rolling back the banner rows) if a file cannot be written
     final String pathBanners = this.appProperties.getPathBanners();
-    if (form.getLogoFile() != null && !form.getLogoFile().isEmpty()) {
+    if (form.hasLogoFile()) {
       conference.getLogoBanner().ifPresent(b -> this.fileStorage.write(pathBanners, b.getUuid(), form.getLogoFile()));
     }
-    if (form.getThumbnailFile() != null && !form.getThumbnailFile().isEmpty()) {
+    if (form.hasThumbnailFile()) {
       conference.getThumbnailBanner()
           .ifPresent(b -> this.fileStorage.write(pathBanners, b.getUuid(), form.getThumbnailFile()));
     }
-    return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
   }
 
   @Transactional
-  public RestSuccessResponseBody updateConferenceAbstractGroups(AccountDetails user, String uuid,
-      ConferenceUpdateAbstractGroupsForm form) throws ResponseStatusException {
-    final Conference conference = requireManagedConference(user, uuid);
+  public void updateConferenceAbstractGroups(AccountDetails user, String uuid,
+      ConferenceUpdateAbstractGroupsForm form) throws AppException {
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     // an empty list is sent as no parameters at all
     final List<AbstractGroupForm> abstractGroupForms = form.getAbstractGroups() != null
         ? form.getAbstractGroups()
@@ -248,7 +249,7 @@ public class ConferenceService {
         .forEach(a -> {
           if (a.hasAbstracts()) {
             // deletion of groups in use is prohibited
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+            throw new AppException(Reason.FORBIDDEN,
                 "Some of the groups to be deleted are currently in use");
           }
         });
@@ -259,7 +260,7 @@ public class ConferenceService {
     for (AbstractGroupForm f : abstractGroupForms) {
       final AbstractGroup abstractGroup = f.getUuid() != null ? existing.remove(f.getUuid()) : new AbstractGroup();
       if (abstractGroup == null) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid abstract group");
+        throw new AppException(Reason.INVALID, "Invalid abstract group");
       }
       abstractGroup.setPrefix(f.getPrefix());
       abstractGroup.setName(f.getName());
@@ -273,49 +274,44 @@ public class ConferenceService {
     conference.getAbstractGroups().clear();
     conference.getAbstractGroups().addAll(abstractGroups);
     this.conferenceRepository.save(conference);
-    return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
   }
 
   @Transactional
-  public RestSuccessResponseBody updateConferenceGeo(AccountDetails user, String uuid,
-      ConferenceUpdateGeoForm form) throws ResponseStatusException {
-    final Conference conference = requireManagedConference(user, uuid);
+  public void updateConferenceGeo(AccountDetails user, String uuid,
+      ConferenceUpdateGeoForm form) throws AppException {
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String geo = form.getGeo().trim();
     conference.setGeo(!geo.isEmpty() ? geo : null);
     this.conferenceRepository.save(conference);
-    return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
   }
 
   @Transactional
-  public RestSuccessResponseBody updateConferenceSchedule(AccountDetails user, String uuid,
-      ConferenceUpdateScheduleForm form) throws ResponseStatusException {
-    final Conference conference = requireManagedConference(user, uuid);
+  public void updateConferenceSchedule(AccountDetails user, String uuid,
+      ConferenceUpdateScheduleForm form) throws AppException {
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String schedule = form.getSchedule().trim();
     conference.setSchedule(!schedule.isEmpty() ? schedule : null);
     this.conferenceRepository.save(conference);
-    return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
   }
 
   @Transactional
-  public RestSuccessResponseBody updateConferenceInfo(AccountDetails user, String uuid,
-      ConferenceUpdateInfoForm form) throws ResponseStatusException {
-    final Conference conference = requireManagedConference(user, uuid);
+  public void updateConferenceInfo(AccountDetails user, String uuid,
+      ConferenceUpdateInfoForm form) throws AppException {
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String info = form.getInfo().trim();
     conference.setInfo(!info.isEmpty() ? info : null);
     this.conferenceRepository.save(conference);
-    return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
   }
 
   @Transactional
-  public RestSuccessResponseBody updateConferenceOwners(AccountDetails user, String uuid,
-      ConferenceUpdateOwnersForm form) throws ResponseStatusException {
+  public void updateConferenceOwners(AccountDetails user, String uuid,
+      ConferenceUpdateOwnersForm form) throws AppException {
     final Account currentUser = this.permissionService.requireAccount(user);
-    final Conference conference = requireConference(uuid);
-    this.permissionService.requireConferenceManager(conference, currentUser);
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final List<Account> accounts = this.accountService.findAccountsByMail(form.getOwners());
     if (!this.permissionService.isAdmin(currentUser)
         && accounts.stream().noneMatch(a -> a.getUuid().equals(currentUser.getUuid()))) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot remove your own privilege");
+      throw new AppException(Reason.FORBIDDEN, "You cannot remove your own privilege");
     }
     List<ConferenceOwners> owners = accounts.stream().map(owner -> {
       final ConferenceOwners ret = new ConferenceOwners();
@@ -326,21 +322,20 @@ public class ConferenceService {
     conference.getConferenceOwners().clear();
     conference.getConferenceOwners().addAll(owners);
     this.conferenceRepository.save(conference);
-    return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
   }
 
   /**
    * Replaces the topics, looking up the existing ones in this conference, so that topics of other conferences are
    * never touched.
    */
-  private void updateTopics(Conference conference, List<TopicForm> topicForms) throws ResponseStatusException {
+  private void updateTopics(Conference conference, List<TopicForm> topicForms) throws AppException {
     final Map<String, Topic> existing = conference.getTopics().stream()
         .collect(Collectors.toMap(Topic::getUuid, Function.identity()));
     final List<Topic> topics = new ArrayList<>();
     for (TopicForm f : topicForms) {
       final Topic topic = f.getUuid() != null ? existing.remove(f.getUuid()) : new Topic();
       if (topic == null) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid topic");
+        throw new AppException(Reason.INVALID, "Invalid topic");
       }
       topic.setPosition(f.getPosition());
       topic.setTopic(f.getTopic());
@@ -351,15 +346,27 @@ public class ConferenceService {
     conference.getTopics().addAll(topics);
   }
 
-  private Conference requireConference(String uuid) throws ResponseStatusException {
+  private Conference requireConference(String uuid) throws AppException {
     final Conference conference = this.conferenceRepository.findFirstByUuid(uuid);
     if (conference == null) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, RESPONSE_MESSAGE_NO_CONFERENCE_DATA);
+      throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_CONFERENCE_DATA);
     }
     return conference;
   }
 
-  private Conference requireManagedConference(AccountDetails user, String uuid) throws ResponseStatusException {
+  /**
+   * Finds a conference to change its settings, which are based on the given version. All settings share one version,
+   * and
+   * the change is counted also if only topics, groups, banners or owners differ.
+   */
+  private Conference requireCurrentConference(AccountDetails user, String uuid, Integer version) throws AppException {
+    final Conference conference = requireManagedConference(user, uuid);
+    AbstractService.requireVersion(conference.getVersion(), version);
+    this.entityManager.lock(conference, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
+    return conference;
+  }
+
+  private Conference requireManagedConference(AccountDetails user, String uuid) throws AppException {
     final Account currentUser = this.permissionService.requireAccount(user);
     final Conference conference = requireConference(uuid);
     this.permissionService.requireConferenceManager(conference, currentUser);

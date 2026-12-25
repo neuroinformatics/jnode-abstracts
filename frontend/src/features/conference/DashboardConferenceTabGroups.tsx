@@ -151,6 +151,7 @@ const DashboardConferenceTabGroups: React.FC<DashboardConferenceTabProps> = (pro
         updateConferenceAbstractGroups({
           uuid: conference.uuid,
           abstractGroups: abstractGroups.map(({ key: _key, ...g }) => g),
+          version: conference.version,
         }),
       );
       setIsChanged(false);

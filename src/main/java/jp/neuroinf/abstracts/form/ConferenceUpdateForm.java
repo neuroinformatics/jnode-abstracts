@@ -14,6 +14,9 @@ import lombok.Value;
 @Value
 public class ConferenceUpdateForm {
 
+  // version of the conference the changes are based on
+  final Integer version;
+
   @NotNull
   final Boolean isOpen;
 
@@ -75,6 +78,14 @@ public class ConferenceUpdateForm {
 
   @NotNull
   final Integer abstractMaxFigures;
+
+  public boolean hasLogoFile() {
+    return this.logoFile != null && !this.logoFile.isEmpty();
+  }
+
+  public boolean hasThumbnailFile() {
+    return this.thumbnailFile != null && !this.thumbnailFile.isEmpty();
+  }
 
   @Value
   public class TopicForm {

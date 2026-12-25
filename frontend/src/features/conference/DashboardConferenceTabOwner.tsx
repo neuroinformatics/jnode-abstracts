@@ -69,14 +69,16 @@ const DashboardConferenceTabOwner: React.FC<DashboardConferenceTabProps> = (prop
   const onSubmitOwner = React.useCallback<React.FormEventHandler<HTMLFormElement>>(
     (e) => {
       e.preventDefault();
-      dispatch(updateConferenceOwners({ uuid: conference.uuid, owners })).then((action) => {
-        if (updateConferenceOwners.fulfilled.match(action)) {
-          setIsChanged(false);
-        }
-        setEmail('');
-      });
+      dispatch(updateConferenceOwners({ uuid: conference.uuid, owners, version: conference.version })).then(
+        (action) => {
+          if (updateConferenceOwners.fulfilled.match(action)) {
+            setIsChanged(false);
+          }
+          setEmail('');
+        },
+      );
     },
-    [conference.uuid, dispatch, owners],
+    [conference.uuid, conference.version, dispatch, owners],
   );
 
   return (
