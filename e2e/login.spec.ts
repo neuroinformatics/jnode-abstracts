@@ -10,6 +10,19 @@ test('signs in and out', async ({ page }) => {
   await expect(page).toHaveURL('/login');
 });
 
+test('signs out when the logout page is opened directly', async ({ page }) => {
+  await signInAs(page, AUTHOR);
+  await page.goto('/logout');
+  await expect(page.getByRole('link', { name: 'Login' })).toBeVisible();
+  await page.goto('/myabstracts');
+  await expect(page).toHaveURL('/login');
+});
+
+test('leaves the logout page without a login', async ({ page }) => {
+  await page.goto('/logout');
+  await expect(page).toHaveURL('/conferences');
+});
+
 test('refuses a wrong password', async ({ page }) => {
   await signIn(page, AUTHOR.mail, 'wrong');
   await expect(page.getByText('Invalid credential')).toBeVisible();
