@@ -32,7 +32,7 @@ export interface ConferenceSimpleEntity {
   logo: string | null;
   thumbnail: string | null;
   link: string | null;
-  description: string;
+  description: string | null;
   banners: BannerEntity[];
   isOwner: boolean;
 }
