@@ -106,13 +106,17 @@ export const ApiAbstractDelete = async (uuid: string, signal: AbortSignal): Prom
 
 export const ApiAbstractOwnersUpdate = async (
   uuid: string,
-  owners: string[],
+  added: string[],
+  removed: string[],
   signal: AbortSignal,
 ): Promise<AbstractEntity> => {
   // status code: 200
   const formData = new FormData();
-  owners.forEach((owner) => {
-    formData.append('owners', owner);
+  added.forEach((mail) => {
+    formData.append('added', mail);
+  });
+  removed.forEach((mail) => {
+    formData.append('removed', mail);
   });
   const response = await api.put<AbstractEntity>(`/api/abstracts/${uuid}/owners`, { body: formData, signal }).json();
   return response;

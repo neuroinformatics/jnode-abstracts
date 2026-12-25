@@ -2,13 +2,13 @@ package jp.neuroinf.abstracts.form;
 
 import java.util.List;
 
-import jakarta.validation.constraints.NotEmpty;
 import lombok.Value;
 
 @Value
 public class AbstractUpdateOwnersForm {
 
-  @NotEmpty
-  private List<String> owners;
+  // mail addresses; only the difference, so that simultaneous changes of others are kept
+  private List<String> added;
+  private List<String> removed;
 
 }
