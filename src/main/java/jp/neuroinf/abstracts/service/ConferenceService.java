@@ -9,6 +9,8 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jp.neuroinf.abstracts.component.FileStorage;
 import jp.neuroinf.abstracts.core.AccountDetails;
@@ -53,18 +55,21 @@ public class ConferenceService {
   private final PermissionService permissionService;
   private final FileStorage fileStorage;
   private final AppProperties appProperties;
+  private final EntityManager entityManager;
 
   public ConferenceService(
       AccountService accountService,
       ConferenceRepository conferenceRepository,
       PermissionService permissionService,
       FileStorage fileStorage,
-      AppProperties appProperties) {
+      AppProperties appProperties,
+      EntityManager entityManager) {
     this.accountService = accountService;
     this.conferenceRepository = conferenceRepository;
     this.permissionService = permissionService;
     this.fileStorage = fileStorage;
     this.appProperties = appProperties;
+    this.entityManager = entityManager;
   }
 
   @Transactional
@@ -158,7 +163,7 @@ public class ConferenceService {
   @Transactional
   public void updateConference(AccountDetails user, String uuid,
       ConferenceUpdateForm form) throws AppException {
-    final Conference conference = requireManagedConference(user, uuid);
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String shortName = form.getShortName().trim();
     final boolean isShortNameTaken = this.conferenceRepository.getConferencesByShortName(shortName).stream()
         .anyMatch(c -> !c.getUuid().equals(conference.getUuid()));
@@ -234,7 +239,7 @@ public class ConferenceService {
   @Transactional
   public void updateConferenceAbstractGroups(AccountDetails user, String uuid,
       ConferenceUpdateAbstractGroupsForm form) throws AppException {
-    final Conference conference = requireManagedConference(user, uuid);
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     // an empty list is sent as no parameters at all
     final List<AbstractGroupForm> abstractGroupForms = form.getAbstractGroups() != null
         ? form.getAbstractGroups()
@@ -274,7 +279,7 @@ public class ConferenceService {
   @Transactional
   public void updateConferenceGeo(AccountDetails user, String uuid,
       ConferenceUpdateGeoForm form) throws AppException {
-    final Conference conference = requireManagedConference(user, uuid);
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String geo = form.getGeo().trim();
     conference.setGeo(!geo.isEmpty() ? geo : null);
     this.conferenceRepository.save(conference);
@@ -283,7 +288,7 @@ public class ConferenceService {
   @Transactional
   public void updateConferenceSchedule(AccountDetails user, String uuid,
       ConferenceUpdateScheduleForm form) throws AppException {
-    final Conference conference = requireManagedConference(user, uuid);
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String schedule = form.getSchedule().trim();
     conference.setSchedule(!schedule.isEmpty() ? schedule : null);
     this.conferenceRepository.save(conference);
@@ -292,7 +297,7 @@ public class ConferenceService {
   @Transactional
   public void updateConferenceInfo(AccountDetails user, String uuid,
       ConferenceUpdateInfoForm form) throws AppException {
-    final Conference conference = requireManagedConference(user, uuid);
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String info = form.getInfo().trim();
     conference.setInfo(!info.isEmpty() ? info : null);
     this.conferenceRepository.save(conference);
@@ -302,8 +307,7 @@ public class ConferenceService {
   public void updateConferenceOwners(AccountDetails user, String uuid,
       ConferenceUpdateOwnersForm form) throws AppException {
     final Account currentUser = this.permissionService.requireAccount(user);
-    final Conference conference = requireConference(uuid);
-    this.permissionService.requireConferenceManager(conference, currentUser);
+    final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final List<Account> accounts = this.accountService.findAccountsByMail(form.getOwners());
     if (!this.permissionService.isAdmin(currentUser)
         && accounts.stream().noneMatch(a -> a.getUuid().equals(currentUser.getUuid()))) {
@@ -347,6 +351,18 @@ public class ConferenceService {
     if (conference == null) {
       throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_CONFERENCE_DATA);
     }
+    return conference;
+  }
+
+  /**
+   * Finds a conference to change its settings, which are based on the given version. All settings share one version,
+   * and
+   * the change is counted also if only topics, groups, banners or owners differ.
+   */
+  private Conference requireCurrentConference(AccountDetails user, String uuid, Integer version) throws AppException {
+    final Conference conference = requireManagedConference(user, uuid);
+    AbstractService.requireVersion(conference.getVersion(), version);
+    this.entityManager.lock(conference, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
     return conference;
   }
 

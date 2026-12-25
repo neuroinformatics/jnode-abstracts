@@ -14,6 +14,9 @@ import lombok.Value;
 @Value
 public class ConferenceUpdateForm {
 
+  // version of the conference the changes are based on
+  final Integer version;
+
   @NotNull
   final Boolean isOpen;
 

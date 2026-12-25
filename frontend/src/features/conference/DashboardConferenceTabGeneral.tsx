@@ -165,6 +165,7 @@ const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (pr
           topics,
           abstractMaxLength,
           abstractMaxFigures,
+          version: conference.version,
         }),
       );
     },
@@ -198,6 +199,7 @@ const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (pr
       conference.startDate,
       conference.endDate,
       conference.deadline,
+      conference.version,
     ],
   );
 

@@ -35,6 +35,7 @@ public class ConferenceDto {
   private String info;
   private LocalDateTime ctime;
   private LocalDateTime mtime;
+  private Integer version;
   private List<TopicDto> topics;
   private List<AbstractGroupDto> abstractGroups;
   private List<BannerDto> banners;
@@ -68,6 +69,7 @@ public class ConferenceDto {
     dto.setInfo(entity.getInfo());
     dto.setCtime(entity.getCtime());
     dto.setMtime(entity.getMtime());
+    dto.setVersion(entity.getVersion());
     dto.setTopics(entity.getTopics().stream().map(TopicDto::of).toList());
     dto.setAbstractGroups(entity.getAbstractGroups().stream().map(AbstractGroupDto::of).toList());
     dto.setBanners(entity.getBanners().stream().map(BannerDto::of).toList());

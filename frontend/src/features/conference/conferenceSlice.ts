@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice, isAnyOf } from '@reduxjs/toolkit';
 import {
   ApiConferenceAbstractGroupsUpdate,
   type ApiConferenceAbstractGroupsUpdateParams,
@@ -13,7 +13,7 @@ import {
   ApiConferenceScheduleUpdate,
   ApiConferenceUpdate,
 } from '../../api/conferenceApi';
-import { getApiErrorMessage } from '../../api/utilities';
+import { getApiErrorMessage, getApiErrorStatusCode, HTTP_STATUS_CONFLICT } from '../../api/utilities';
 import type { RootState } from '../../app/store';
 import type { NormalizedState } from '../../common/normalizedState';
 import type { AbstractSimpleEntity } from '../../entities/abstract';
@@ -31,6 +31,7 @@ interface ConferenceState {
   getDetailState: ApiActionState;
   getAbstractsState: ApiActionState;
   pageActionState: ApiActionState;
+  isConflict: boolean; // someone else changed the settings since they were loaded
 }
 
 const initialState: Readonly<ConferenceState> = {
@@ -41,6 +42,7 @@ const initialState: Readonly<ConferenceState> = {
   getDetailState: { type: null, error: null, status: ApiAsyncStatus.initializing },
   getAbstractsState: { type: null, error: null, status: ApiAsyncStatus.initializing },
   pageActionState: { type: null, error: null, status: ApiAsyncStatus.initializing },
+  isConflict: false,
 };
 
 export const getConferenceList = createAsyncThunk<ConferenceSimpleEntity[], void, { rejectValue: string }>(
@@ -141,8 +143,9 @@ export const updateConference = createAsyncThunk<
     topics: TopicEntity[];
     abstractMaxLength: number;
     abstractMaxFigures: number;
+    version: number;
   },
-  { rejectValue: string }
+  { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/update', async (params, thunkApi) => {
   const {
     uuid,
@@ -170,6 +173,7 @@ export const updateConference = createAsyncThunk<
     topics,
     abstractMaxLength,
     abstractMaxFigures,
+    version,
   } = params;
   try {
     const result = await ApiConferenceUpdate(
@@ -198,86 +202,87 @@ export const updateConference = createAsyncThunk<
       topics,
       abstractMaxLength,
       abstractMaxFigures,
+      version,
       thunkApi.signal,
     );
     return result;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);
-    return thunkApi.rejectWithValue(message);
+    return thunkApi.rejectWithValue(message, { status: getApiErrorStatusCode(e) });
   }
 });
 
 export const updateConferenceAbstractGroups = createAsyncThunk<
   ApiSuccessResponse,
   ApiConferenceAbstractGroupsUpdateParams,
-  { rejectValue: string }
+  { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/abstractGroups/update', async (params, thunkApi) => {
   try {
     const result = await ApiConferenceAbstractGroupsUpdate(params, thunkApi.signal);
     return result;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);
-    return thunkApi.rejectWithValue(message);
+    return thunkApi.rejectWithValue(message, { status: getApiErrorStatusCode(e) });
   }
 });
 
 export const updateConferenceGeo = createAsyncThunk<
   ApiSuccessResponse,
-  { uuid: string; geo: string },
-  { rejectValue: string }
+  { uuid: string; geo: string; version: number },
+  { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/geo/update', async (params, thunkApi) => {
-  const { uuid, geo } = params;
+  const { uuid, geo, version } = params;
   try {
-    const result = await ApiConferenceGeoUpdate(uuid, geo, thunkApi.signal);
+    const result = await ApiConferenceGeoUpdate(uuid, geo, version, thunkApi.signal);
     return result;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);
-    return thunkApi.rejectWithValue(message);
+    return thunkApi.rejectWithValue(message, { status: getApiErrorStatusCode(e) });
   }
 });
 
 export const updateConferenceSchedule = createAsyncThunk<
   ApiSuccessResponse,
-  { uuid: string; schedule: string },
-  { rejectValue: string }
+  { uuid: string; schedule: string; version: number },
+  { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/schedule/update', async (params, thunkApi) => {
-  const { uuid, schedule } = params;
+  const { uuid, schedule, version } = params;
   try {
-    const result = await ApiConferenceScheduleUpdate(uuid, schedule, thunkApi.signal);
+    const result = await ApiConferenceScheduleUpdate(uuid, schedule, version, thunkApi.signal);
     return result;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);
-    return thunkApi.rejectWithValue(message);
+    return thunkApi.rejectWithValue(message, { status: getApiErrorStatusCode(e) });
   }
 });
 
 export const updateConferenceInfo = createAsyncThunk<
   ApiSuccessResponse,
-  { uuid: string; info: string },
-  { rejectValue: string }
+  { uuid: string; info: string; version: number },
+  { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/info/update', async (params, thunkApi) => {
-  const { uuid, info } = params;
+  const { uuid, info, version } = params;
   try {
-    const result = await ApiConferenceInfoUpdate(uuid, info, thunkApi.signal);
+    const result = await ApiConferenceInfoUpdate(uuid, info, version, thunkApi.signal);
     return result;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);
-    return thunkApi.rejectWithValue(message);
+    return thunkApi.rejectWithValue(message, { status: getApiErrorStatusCode(e) });
   }
 });
 
 export const updateConferenceOwners = createAsyncThunk<
   ApiSuccessResponse,
-  { uuid: string; owners: string[] },
-  { rejectValue: string }
+  { uuid: string; owners: string[]; version: number },
+  { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/owners/update', async (params, thunkApi) => {
-  const { uuid, owners } = params;
+  const { uuid, owners, version } = params;
   try {
-    const result = await ApiConferenceOwnersUpdate(uuid, owners, thunkApi.signal);
+    const result = await ApiConferenceOwnersUpdate(uuid, owners, version, thunkApi.signal);
     return result;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);
-    return thunkApi.rejectWithValue(message);
+    return thunkApi.rejectWithValue(message, { status: getApiErrorStatusCode(e) });
   }
 });
 
@@ -307,6 +312,7 @@ export const conferenceSlice = createSlice({
   reducers: {
     unsetConferenceDetail: (state) => {
       state.conferenceInfo = null;
+      state.isConflict = false;
       state.getDetailState.error = null;
       state.getDetailState.status = ApiAsyncStatus.initializing;
     },
@@ -342,6 +348,7 @@ export const conferenceSlice = createSlice({
         state.getDetailState.error = null;
         state.getDetailState.status = ApiAsyncStatus.idle;
         state.conferenceInfo = conference;
+        state.isConflict = false;
       })
       .addCase(getConferenceDetail.rejected, (state, action) => {
         const error = action.payload ?? '';
@@ -437,7 +444,22 @@ export const conferenceSlice = createSlice({
       })
       .addCase(updateConferenceOwners.rejected, (state, action) => {
         StateFuncPageActionRejected(state, action.payload);
-      });
+      })
+      .addMatcher(
+        isAnyOf(
+          updateConference.rejected,
+          updateConferenceAbstractGroups.rejected,
+          updateConferenceGeo.rejected,
+          updateConferenceSchedule.rejected,
+          updateConferenceInfo.rejected,
+          updateConferenceOwners.rejected,
+        ),
+        (state, action) => {
+          if (action.meta.status === HTTP_STATUS_CONFLICT) {
+            state.isConflict = true;
+          }
+        },
+      );
   },
 });
 
@@ -450,5 +472,6 @@ export const selectGetListState = (state: RootState) => state.conference.getList
 export const selectGetDetailState = (state: RootState) => state.conference.getDetailState;
 export const selectGetAbstractsState = (state: RootState) => state.conference.getAbstractsState;
 export const selectPageActionState = (state: RootState) => state.conference.pageActionState;
+export const selectIsConflict = (state: RootState) => state.conference.isConflict;
 
 export default conferenceSlice.reducer;

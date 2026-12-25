@@ -407,6 +407,8 @@ class SubmissionApiTest {
     this.conference.setHasPresentationPrefs(true);
     this.conferenceRepository.saveAndFlush(this.conference);
     String body = this.mockMvc.perform(put("/api/conferences/{uuid}/abstractGroups", this.conference.getUuid())
+        .param("version",
+            String.valueOf(this.conferenceRepository.findFirstByUuid(this.conference.getUuid()).getVersion()))
         .param("abstractGroups[0].name", "Talks").param("abstractGroups[0].prefix", "1")
         .param("abstractGroups[0].shortName", "T")
         .with(login(this.chair)).with(csrf()))
@@ -429,6 +431,8 @@ class SubmissionApiTest {
     this.conference.setHasPresentationPrefs(true);
     this.conferenceRepository.saveAndFlush(this.conference);
     this.mockMvc.perform(put("/api/conferences/{uuid}/abstractGroups", this.conference.getUuid())
+        .param("version",
+            String.valueOf(this.conferenceRepository.findFirstByUuid(this.conference.getUuid()).getVersion()))
         .param("abstractGroups[0].name", "Talks").param("abstractGroups[0].prefix", "1")
         .param("abstractGroups[0].shortName", "T")
         .param("abstractGroups[1].name", "Posters").param("abstractGroups[1].prefix", "2")

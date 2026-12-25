@@ -11,6 +11,9 @@ import lombok.Value;
 @Value
 public class ConferenceUpdateAbstractGroupsForm {
 
+  // version of the conference the changes are based on
+  private Integer version;
+
   private List<@Valid AbstractGroupForm> abstractGroups;
 
   @Value

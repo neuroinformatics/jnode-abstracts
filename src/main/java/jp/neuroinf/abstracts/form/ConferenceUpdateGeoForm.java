@@ -6,6 +6,9 @@ import lombok.Value;
 @Value
 public class ConferenceUpdateGeoForm {
 
+  // version of the conference the changes are based on
+  private Integer version;
+
   @NotNull
   private String geo;
 

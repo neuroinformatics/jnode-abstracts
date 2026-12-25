@@ -22,6 +22,7 @@ import jakarta.persistence.Lob;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -115,6 +116,11 @@ public class Conference {
   @Column(name = "mtime", nullable = false)
   @LastModifiedDate
   private LocalDateTime mtime;
+
+  // the lists below do not count as changes of the conference, see ConferenceService.requireCurrentConference
+  @Version
+  @Column(name = "version", nullable = false)
+  private Integer version;
 
   @OneToMany(cascade = CascadeType.ALL, mappedBy = "conference", orphanRemoval = true)
   @OnDelete(action = OnDeleteAction.CASCADE)

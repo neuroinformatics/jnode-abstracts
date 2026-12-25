@@ -51,4 +51,5 @@ export interface ConferenceEntity extends ConferenceSimpleEntity {
   owners: UserSimpleEntity[] | null;
   ctime: string; // ISO8601
   mtime: string; // ISO8601
+  version: number; // sent back with changes, to notice those made by others in the meantime
 }

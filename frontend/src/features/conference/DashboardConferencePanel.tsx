@@ -1,12 +1,13 @@
 import classNames from 'classnames';
 import type React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAppSelector } from '../../app/hooks';
+import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import GeneralPanel from '../../common/GeneralPanel';
 import HeaderTitle from '../../common/HeaderTitle';
 import type { ConferenceEntity } from '../../entities/conference';
 import { selectUserInfo } from '../user/userSlice';
 import ConferenceNotice from './ConferenceNotice';
+import { getConferenceDetail, selectIsConflict } from './conferenceSlice';
 import type { TAB } from './DashboardConferenceTab';
 import DashboardConferenceTabDelete from './DashboardConferenceTabDelete';
 import DashboardConferenceTabGeneral from './DashboardConferenceTabGeneral';
@@ -24,7 +25,9 @@ const DashboardConferencePanel: React.FC<Props> = (props) => {
   const { conference } = props;
   const location = useLocation();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const userInfo = useAppSelector(selectUserInfo);
+  const isConflict = useAppSelector(selectIsConflict);
   const isAdmin = userInfo?.isAdmin ?? false;
 
   const tabs: { key: TAB; label: string; element: React.ReactNode }[] = [
@@ -45,6 +48,21 @@ const DashboardConferencePanel: React.FC<Props> = (props) => {
       <HeaderTitle title={conference.name} />
       <ConferenceNotice conference={conference} />
       <GeneralPanel title="Admin Panel">
+        {isConflict && (
+          <div className="alert alert-danger" role="alert">
+            <p>
+              Someone else changed the settings of this conference after you opened them, so your changes were not
+              saved. Copy what you want to keep, then load the current settings and add it there.
+            </p>
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              onClick={() => dispatch(getConferenceDetail(conference.uuid))}
+            >
+              Discard my changes and load the current settings
+            </button>
+          </div>
+        )}
         <ul className="nav nav-tabs mb-4">
           {tabs.map((t) => (
             <li key={t.key} className="nav-item">

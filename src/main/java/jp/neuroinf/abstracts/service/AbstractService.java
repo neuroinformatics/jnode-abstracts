@@ -126,7 +126,7 @@ public class AbstractService {
     final Account account = this.permissionService.requireAccount(user);
     final Abstract abstract_ = requireAbstract(uuid);
     requireContentEditor(abstract_, account);
-    requireVersion(abstract_, form.getVersion());
+    requireVersion(abstract_.getVersion(), form.getVersion());
     // count the change also if only authors, affiliations or references differ
     this.entityManager.lock(abstract_, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
     // replace the child entities, removing the old ones first
@@ -235,7 +235,7 @@ public class AbstractService {
     final Abstract abstract_ = requireAbstract(uuid);
     final Conference conference = abstract_.getConference();
     this.permissionService.requireConferenceManager(conference, account);
-    requireVersion(abstract_, form.getVersion());
+    requireVersion(abstract_.getVersion(), form.getVersion());
     final AbstractGroup abstractGroup = findAbstractGroup(conference, form.getAbstractGroupUuid());
     assignAbstractGroup(abstract_, abstractGroup);
     abstract_.setSortId(toSortId(abstractGroup, form.getNumber()));
@@ -262,10 +262,12 @@ public class AbstractService {
   }
 
   /**
-   * Requires that the abstract was not changed since the user loaded it, so that no changes of others are overwritten.
+   * Requires that an abstract or a conference was not changed since the user loaded it, so that no changes of others
+   * are
+   * overwritten.
    */
-  private void requireVersion(Abstract abstract_, Integer version) throws AppException {
-    if (!abstract_.getVersion().equals(version)) {
+  static void requireVersion(Integer current, Integer version) throws AppException {
+    if (!current.equals(version)) {
       throw new AppException(Reason.CONFLICT, AppException.MESSAGE_CONFLICT);
     }
   }

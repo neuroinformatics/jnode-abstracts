@@ -59,11 +59,11 @@ const DashboardConferenceTabMaps: React.FC<DashboardConferenceTabProps> = (props
       const isValid = json === '' || validateJson(json);
       setIsValidJson(isValid);
       if (isValid) {
-        dispatch(updateConferenceGeo({ uuid: conference.uuid, geo: maps.trim() }));
+        dispatch(updateConferenceGeo({ uuid: conference.uuid, geo: maps.trim(), version: conference.version }));
       }
       setIsChanged(false);
     },
-    [conference.uuid, dispatch, maps],
+    [conference.uuid, conference.version, dispatch, maps],
   );
 
   return (

@@ -59,11 +59,13 @@ const DashboardConferenceTabSchedule: React.FC<DashboardConferenceTabProps> = (p
       const isValid = json === '' || validateJson(json);
       setIsValidJson(isValid);
       if (isValid) {
-        dispatch(updateConferenceSchedule({ uuid: conference.uuid, schedule: schedule.trim() }));
+        dispatch(
+          updateConferenceSchedule({ uuid: conference.uuid, schedule: schedule.trim(), version: conference.version }),
+        );
       }
       setIsChanged(false);
     },
-    [conference.uuid, dispatch, schedule],
+    [conference.uuid, conference.version, dispatch, schedule],
   );
 
   return (
