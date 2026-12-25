@@ -1,7 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { test as base, expect, type Page } from '@playwright/test';
+import { SERVER_LOG } from '../playwright.config.ts';
 
 export const ADMIN = { mail: 'admin@example.com', name: 'Ada Admin' };
 export const AUTHOR = { mail: 'author@example.com', name: 'Alan Author' };
+export const COAUTHOR = { mail: 'coauthor@example.com', name: 'Cora Coauthor' };
 export const PASSWORD = 'browser-tests';
 
 /**
@@ -11,6 +14,11 @@ export const test = base.extend<{ pageErrors: string[] }>({
   pageErrors: [
     async ({ context }, use) => {
       const errors: string[] = [];
+      // map tiles and other data from outside are neither needed nor reliable here
+      await context.route(
+        (url) => url.hostname !== 'localhost',
+        (route) => route.abort(),
+      );
       context.on('weberror', (error) => errors.push(error.error().message));
       context.on('console', (message) => {
         if (message.type() === 'error' && message.text().includes('Content Security Policy')) {
@@ -77,4 +85,20 @@ export const createAbstract = async (page: Page, shortName: string, title: strin
   await page.getByRole('button', { name: 'Save' }).first().click();
   await expect(page.getByText('Abstract successfully saved.')).toBeVisible();
   await expect(page).toHaveURL(/\/myabstracts\/[^/]+\/edit$/);
+};
+
+/**
+ * Waits for a mail in the log of the server, and gives what the first group of the pattern matches in the latest one.
+ */
+export const findInMail = async (to: string, pattern: RegExp): Promise<string> => {
+  let found: string | undefined;
+  await expect(async () => {
+    const mails = (await readFile(SERVER_LOG, 'utf8')).split('Mail not sent, as app.mail.mock is set:');
+    found = mails
+      .filter((mail) => mail.includes(`To: ${to}`))
+      .map((mail) => mail.match(pattern)?.[1])
+      .findLast((match) => match != null);
+    expect(found).toBeDefined();
+  }).toPass();
+  return found ?? '';
 };

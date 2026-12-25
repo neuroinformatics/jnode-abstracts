@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 8099;
 const OUTPUT = 'target/e2e';
+export const SERVER_LOG = `${OUTPUT}/server.log`;
 
 // the packaged application on an empty database in memory; without the application.properties in the working directory,
 // so that the tests never reach a real database
@@ -13,6 +14,7 @@ const SERVER_OPTIONS = [
   '--spring.datasource.password=',
   '--spring.flyway.locations=classpath:db/migration,filesystem:e2e/db',
   '--app.admins=admin@example.com',
+  `--app.url=http://localhost:${PORT}`,
   '--app.mail.mock=true',
   `--app.path.banners=${OUTPUT}/banners`,
   `--app.path.figures=${OUTPUT}/figures`,
@@ -33,7 +35,8 @@ export default defineConfig({
   // the installed Google Chrome, so that no browser has to be downloaded
   projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } }],
   webServer: {
-    command: `java -jar target/abstracts-*.jar ${SERVER_OPTIONS.map((option) => `'${option}'`).join(' ')}`,
+    // the tests read the mails from the log
+    command: `mkdir -p ${OUTPUT} && java -jar target/abstracts-*.jar ${SERVER_OPTIONS.map((option) => `'${option}'`).join(' ')} > ${SERVER_LOG} 2>&1`,
     url: `http://localhost:${PORT}/api/config`,
     reuseExistingServer: false,
   },
