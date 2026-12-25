@@ -78,45 +78,39 @@ public class RestApiConferencesController {
   }
 
   @PutMapping("/{uuid}")
-  public RestSuccessResponseBody updateConference(@AuthenticationPrincipal AccountDetails user,
+  public ConferenceDto updateConference(@AuthenticationPrincipal AccountDetails user,
       @PathVariable("uuid") String uuid, @Valid ConferenceUpdateForm form) {
-    this.conferenceService.updateConference(user, uuid, form);
-    return RestSuccessResponseBody.SUCCESS;
+    return this.conferenceService.updateConference(user, uuid, form);
   }
 
   @PutMapping("/{uuid}/abstractGroups")
-  public RestSuccessResponseBody updateConferenceAbstractGroups(@AuthenticationPrincipal AccountDetails user,
+  public ConferenceDto updateConferenceAbstractGroups(@AuthenticationPrincipal AccountDetails user,
       @PathVariable("uuid") String uuid, @Valid ConferenceUpdateAbstractGroupsForm form) {
-    this.conferenceService.updateConferenceAbstractGroups(user, uuid, form);
-    return RestSuccessResponseBody.SUCCESS;
+    return this.conferenceService.updateConferenceAbstractGroups(user, uuid, form);
   }
 
   @PutMapping("/{uuid}/geo")
-  public RestSuccessResponseBody updateConferenceGeo(@AuthenticationPrincipal AccountDetails user,
+  public ConferenceDto updateConferenceGeo(@AuthenticationPrincipal AccountDetails user,
       @PathVariable("uuid") String uuid, @Valid ConferenceUpdateGeoForm form) {
-    this.conferenceService.updateConferenceGeo(user, uuid, form);
-    return RestSuccessResponseBody.SUCCESS;
+    return this.conferenceService.updateConferenceGeo(user, uuid, form);
   }
 
   @PutMapping("/{uuid}/schedule")
-  public RestSuccessResponseBody updateConferenceSchedule(@AuthenticationPrincipal AccountDetails user,
+  public ConferenceDto updateConferenceSchedule(@AuthenticationPrincipal AccountDetails user,
       @PathVariable("uuid") String uuid, @Valid ConferenceUpdateScheduleForm form) {
-    this.conferenceService.updateConferenceSchedule(user, uuid, form);
-    return RestSuccessResponseBody.SUCCESS;
+    return this.conferenceService.updateConferenceSchedule(user, uuid, form);
   }
 
   @PutMapping("/{uuid}/info")
-  public RestSuccessResponseBody updateConferenceInfo(@AuthenticationPrincipal AccountDetails user,
+  public ConferenceDto updateConferenceInfo(@AuthenticationPrincipal AccountDetails user,
       @PathVariable("uuid") String uuid, @Valid ConferenceUpdateInfoForm form) {
-    this.conferenceService.updateConferenceInfo(user, uuid, form);
-    return RestSuccessResponseBody.SUCCESS;
+    return this.conferenceService.updateConferenceInfo(user, uuid, form);
   }
 
   @PutMapping("/{uuid}/owners")
-  public RestSuccessResponseBody updateConferenceOwners(@AuthenticationPrincipal AccountDetails user,
+  public ConferenceDto updateConferenceOwners(@AuthenticationPrincipal AccountDetails user,
       @PathVariable("uuid") String uuid, @Valid ConferenceUpdateOwnersForm form) {
-    this.conferenceService.updateConferenceOwners(user, uuid, form);
-    return RestSuccessResponseBody.SUCCESS;
+    return this.conferenceService.updateConferenceOwners(user, uuid, form);
   }
 
   @DeleteMapping("/{uuid}")

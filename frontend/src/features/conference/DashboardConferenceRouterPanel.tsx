@@ -40,10 +40,12 @@ const DashboardConferenceRouterPanel: React.FC = () => {
     };
   }, [conferenceUuid, dispatch]);
 
-  if (isApiPreparing(listState) || (conferenceUuid != null && isApiPreparing(detailState))) {
+  // keep the page, and the input in it, while the list is only refreshed
+  const isListLoaded = conferencesInfo.allIds.length > 0;
+  if ((!isListLoaded && isApiPreparing(listState)) || (conferenceUuid != null && isApiPreparing(detailState))) {
     return <LoadingOverlay message="Loading..." />;
   }
-  if (isApiFailed(listState) || isApiFailed(detailState) || conferenceInfo == null) {
+  if ((!isListLoaded && isApiFailed(listState)) || isApiFailed(detailState) || conferenceInfo == null) {
     return <PageNotFound />;
   }
   if (!isAdmin && !conferenceInfo.isOwner) {

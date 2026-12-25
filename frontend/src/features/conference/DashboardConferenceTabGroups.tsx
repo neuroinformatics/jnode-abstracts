@@ -7,13 +7,8 @@ import AlertPanel from '../../common/AlertPanel';
 import { ApiAsyncStatus } from '../../entities/api';
 import type { AbstractGroupEntity } from '../../entities/conference';
 import { showMessage } from '../common/commonSlice';
-import {
-  getConferenceDetail,
-  selectPageActionState,
-  unsetPageActionState,
-  updateConferenceAbstractGroups,
-} from './conferenceSlice';
-import type { DashboardConferenceTabProps } from './DashboardConferenceTab';
+import { selectPageActionState, unsetPageActionState, updateConferenceAbstractGroups } from './conferenceSlice';
+import type { DashboardConferenceSettingsTabProps } from './DashboardConferenceTab';
 
 // abstract group with a client-side key to identify table rows, since new groups have no uuid yet
 type EditableAbstractGroup = AbstractGroupEntity & { key: string };
@@ -23,8 +18,8 @@ let newGroupKeySeq = 0;
 // prefixes are stored in the upper 16 bits of the abstract sort ids, which must stay positive
 const PREFIX_MAX = 0x7fff;
 
-const DashboardConferenceTabGroups: React.FC<DashboardConferenceTabProps> = (props) => {
-  const { conference } = props;
+const DashboardConferenceTabGroups: React.FC<DashboardConferenceSettingsTabProps> = (props) => {
+  const { conference, onChanged, onSaved } = props;
 
   const dispatch = useAppDispatch();
   const pageActionState = useAppSelector(selectPageActionState);
@@ -43,14 +38,18 @@ const DashboardConferenceTabGroups: React.FC<DashboardConferenceTabProps> = (pro
       if (pageActionState.status === ApiAsyncStatus.idle) {
         const message = 'Groups successfully updated.';
         dispatch(showMessage({ variant: 'success', message }));
-        dispatch(getConferenceDetail(conference.uuid));
         dispatch(unsetPageActionState());
+        onSaved('groups');
       } else if (pageActionState.status === ApiAsyncStatus.failed) {
         dispatch(showMessage({ variant: 'danger', message: pageActionState.error ?? '' }));
         dispatch(unsetPageActionState());
       }
     }
-  }, [conference.uuid, dispatch, pageActionState.error, pageActionState.status, pageActionState.type]);
+  }, [dispatch, onSaved, pageActionState.error, pageActionState.status, pageActionState.type]);
+
+  React.useEffect(() => {
+    onChanged('groups', isChanged);
+  }, [isChanged, onChanged]);
 
   const validationResult = React.useMemo(() => {
     const prefixMap: number[] = [];
@@ -154,7 +153,6 @@ const DashboardConferenceTabGroups: React.FC<DashboardConferenceTabProps> = (pro
           version: conference.version,
         }),
       );
-      setIsChanged(false);
     }
   };
 

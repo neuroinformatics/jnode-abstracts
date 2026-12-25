@@ -7,8 +7,13 @@ import { showMessage } from '../common/commonSlice';
 import { deleteConference, getConferenceList, selectPageActionState, unsetPageActionState } from './conferenceSlice';
 import type { DashboardConferenceTabProps } from './DashboardConferenceTab';
 
-const DashboardConferenceTabDelete: React.FC<DashboardConferenceTabProps> = (props) => {
-  const { conference } = props;
+interface Props extends DashboardConferenceTabProps {
+  // called before leaving the page
+  onDeleted: () => void;
+}
+
+const DashboardConferenceTabDelete: React.FC<Props> = (props) => {
+  const { conference, onDeleted } = props;
 
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -29,6 +34,7 @@ const DashboardConferenceTabDelete: React.FC<DashboardConferenceTabProps> = (pro
         dispatch(unsetPageActionState());
         dispatch(showMessage({ variant: 'success', message: 'Conference successfully deleted.' }));
         dispatch(getConferenceList());
+        onDeleted();
         navigate('/conferences');
       }
     });

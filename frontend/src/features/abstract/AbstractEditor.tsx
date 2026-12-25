@@ -2,10 +2,11 @@ import { faPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import React from 'react';
 import { Badge, Button, Modal } from 'react-bootstrap';
-import { Link, useBlocker, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { HTTP_STATUS_CONFLICT } from '../../api/utilities';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import LoadingOverlay from '../../common/LoadingOverlay';
+import UnsavedChangesGuard from '../../common/UnsavedChangesGuard';
 import type { AbstractEntity, StateLogState } from '../../entities/abstract';
 import { ApiAsyncStatus } from '../../entities/api';
 import type { ConferenceEntity } from '../../entities/conference';
@@ -91,21 +92,6 @@ const AbstractEditor: React.FC<Props> = (props) => {
   const problems = getSubmissionProblems(editable, conference);
   const preview = toPreviewAbstract(editable, abstract, conference.uuid);
   const textMaxLength = conference.abstractMaxLength > 0 ? conference.abstractMaxLength : undefined;
-
-  // warn before leaving the page with unsaved changes
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => isChangedRef.current && currentLocation.pathname !== nextLocation.pathname,
-  );
-  React.useEffect(() => {
-    if (!isChanged) {
-      return;
-    }
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isChanged]);
 
   React.useEffect(() => {
     const type = pageActionState.type;
@@ -515,22 +501,11 @@ const AbstractEditor: React.FC<Props> = (props) => {
           </Button>
         </Modal.Footer>
       </Modal>
-      <Modal show={blocker.state === 'blocked'} onHide={() => blocker.reset?.()}>
-        <Modal.Header closeButton>
-          <Modal.Title>Unsaved changes</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p>The abstract has unsaved changes. Leave the page and discard them?</p>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => blocker.reset?.()}>
-            Stay
-          </Button>
-          <Button variant="danger" onClick={() => blocker.proceed?.()}>
-            Leave
-          </Button>
-        </Modal.Footer>
-      </Modal>
+      <UnsavedChangesGuard
+        isChanged={isChanged}
+        isChangedRef={isChangedRef}
+        message="The abstract has unsaved changes. Leave the page and discard them?"
+      />
     </div>
   );
 };

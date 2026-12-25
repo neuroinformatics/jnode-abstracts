@@ -116,7 +116,7 @@ export const deleteConference = createAsyncThunk<ApiSuccessResponse, string, { r
 );
 
 export const updateConference = createAsyncThunk<
-  ApiSuccessResponse,
+  ConferenceEntity,
   {
     uuid: string;
     isOpen: boolean;
@@ -213,7 +213,7 @@ export const updateConference = createAsyncThunk<
 });
 
 export const updateConferenceAbstractGroups = createAsyncThunk<
-  ApiSuccessResponse,
+  ConferenceEntity,
   ApiConferenceAbstractGroupsUpdateParams,
   { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/abstractGroups/update', async (params, thunkApi) => {
@@ -227,7 +227,7 @@ export const updateConferenceAbstractGroups = createAsyncThunk<
 });
 
 export const updateConferenceGeo = createAsyncThunk<
-  ApiSuccessResponse,
+  ConferenceEntity,
   { uuid: string; geo: string; version: number },
   { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/geo/update', async (params, thunkApi) => {
@@ -242,7 +242,7 @@ export const updateConferenceGeo = createAsyncThunk<
 });
 
 export const updateConferenceSchedule = createAsyncThunk<
-  ApiSuccessResponse,
+  ConferenceEntity,
   { uuid: string; schedule: string; version: number },
   { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/schedule/update', async (params, thunkApi) => {
@@ -257,7 +257,7 @@ export const updateConferenceSchedule = createAsyncThunk<
 });
 
 export const updateConferenceInfo = createAsyncThunk<
-  ApiSuccessResponse,
+  ConferenceEntity,
   { uuid: string; info: string; version: number },
   { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/info/update', async (params, thunkApi) => {
@@ -272,7 +272,7 @@ export const updateConferenceInfo = createAsyncThunk<
 });
 
 export const updateConferenceOwners = createAsyncThunk<
-  ApiSuccessResponse,
+  ConferenceEntity,
   { uuid: string; owners: string[]; version: number },
   { rejectValue: string; rejectedMeta: { status: number } }
 >('conference/owners/update', async (params, thunkApi) => {
@@ -445,6 +445,20 @@ export const conferenceSlice = createSlice({
       .addCase(updateConferenceOwners.rejected, (state, action) => {
         StateFuncPageActionRejected(state, action.payload);
       })
+      .addMatcher(
+        isAnyOf(
+          updateConference.fulfilled,
+          updateConferenceAbstractGroups.fulfilled,
+          updateConferenceGeo.fulfilled,
+          updateConferenceSchedule.fulfilled,
+          updateConferenceInfo.fulfilled,
+          updateConferenceOwners.fulfilled,
+        ),
+        (state, action) => {
+          // continue with the version changed by this
+          state.conferenceInfo = action.payload;
+        },
+      )
       .addMatcher(
         isAnyOf(
           updateConference.rejected,

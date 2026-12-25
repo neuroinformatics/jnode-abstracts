@@ -10,15 +10,9 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { ApiAsyncStatus } from '../../entities/api';
 import type { TopicEntity } from '../../entities/conference';
 import { showMessage } from '../common/commonSlice';
-import {
-  getConferenceDetail,
-  getConferenceList,
-  selectPageActionState,
-  unsetPageActionState,
-  updateConference,
-} from './conferenceSlice';
+import { getConferenceList, selectPageActionState, unsetPageActionState, updateConference } from './conferenceSlice';
 import { getBannerUrl, getLogoUuid, getThumbnailUuid } from './conferenceUtilities';
-import type { DashboardConferenceTabProps } from './DashboardConferenceTab';
+import type { DashboardConferenceSettingsTabProps } from './DashboardConferenceTab';
 import styles from './DashboardConferenceTabGeneral.module.scss';
 
 // split ISO8601 local date time (YYYY-MM-DDTHH:mm:ss) into date and time parts
@@ -83,8 +77,8 @@ const TopicSortableItem: React.FC<TopicSortableItemProps> = (props) => {
   );
 };
 
-const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (props) => {
-  const { conference } = props;
+const DashboardConferenceTabGeneral: React.FC<DashboardConferenceSettingsTabProps> = (props) => {
+  const { conference, onChanged, onSaved } = props;
 
   const dispatch = useAppDispatch();
   const pageActionState = useAppSelector(selectPageActionState);
@@ -119,6 +113,34 @@ const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (pr
   const [abstractMaxLength, setAbstractMaxLength] = React.useState<number>(conference.abstractMaxLength);
   const [abstractMaxFigures, setAbstractMaxFigures] = React.useState<number>(conference.abstractMaxFigures);
 
+  const content = JSON.stringify([
+    isOpen,
+    isPublished,
+    isActive,
+    name,
+    shortName,
+    conferenceGroup,
+    cite,
+    startDate,
+    endDate,
+    deadline,
+    logoUuid,
+    logoLink,
+    thumbnailUuid,
+    thumbnailLink,
+    iosApp,
+    link,
+    description,
+    notice,
+    hasPresentationPrefs,
+    topics.map((t) => [t.uuid, t.topic]),
+    addTopic,
+    abstractMaxLength,
+    abstractMaxFigures,
+  ]);
+  const [savedContent] = React.useState<string>(content);
+  const isChanged = content !== savedContent || logoFile != null || thumbnailFile != null;
+
   React.useEffect(() => {
     if (pageActionState.type === 'general') {
       if (pageActionState.status === ApiAsyncStatus.idle) {
@@ -126,14 +148,18 @@ const DashboardConferenceTabGeneral: React.FC<DashboardConferenceTabProps> = (pr
         dispatch(showMessage({ variant: 'success', message }));
         // the conference pages look up the short name in the list, which may have changed
         dispatch(getConferenceList());
-        dispatch(getConferenceDetail(conference.uuid));
         dispatch(unsetPageActionState());
+        onSaved('general');
       } else if (pageActionState.status === ApiAsyncStatus.failed) {
         dispatch(showMessage({ variant: 'danger', message: pageActionState.error ?? '' }));
         dispatch(unsetPageActionState());
       }
     }
-  }, [conference.uuid, dispatch, pageActionState.error, pageActionState.status, pageActionState.type]);
+  }, [dispatch, onSaved, pageActionState.error, pageActionState.status, pageActionState.type]);
+
+  React.useEffect(() => {
+    onChanged('general', isChanged);
+  }, [isChanged, onChanged]);
 
   const onSubmitSave = React.useCallback<React.FormEventHandler<HTMLFormElement>>(
     (e) => {

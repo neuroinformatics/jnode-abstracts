@@ -384,6 +384,28 @@ class ConferenceSettingsApiTest {
   }
 
   @Test
+  void savedSettingsAreReturnedToContinueWith() throws Exception {
+    String saved = this.mockMvc.perform(put("/api/conferences/{uuid}/abstractGroups", this.conference.getUuid())
+        .param("version", version())
+        .param("abstractGroups[0].name", "Posters").param("abstractGroups[0].prefix", "2")
+        .param("abstractGroups[0].shortName", "P")
+        .param("abstractGroups[1].name", "Talks").param("abstractGroups[1].prefix", "1")
+        .param("abstractGroups[1].shortName", "T")
+        .with(login(this.owner)).with(csrf()))
+        .andExpect(status().isOk())
+        // in the order of their prefixes
+        .andExpect(jsonPath("$.abstractGroups[0].name").value("Talks"))
+        .andExpect(jsonPath("$.owners.length()").value(1))
+        .andReturn().getResponse().getContentAsString();
+    assertEquals(retrieve(), this.jsonMapper.readTree(saved));
+    this.mockMvc.perform(put("/api/conferences/{uuid}/info", this.conference.getUuid())
+        .param("version", this.jsonMapper.readTree(saved).get("version").asString()).param("info", "Info")
+        .with(login(this.owner)).with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.info").value("Info"));
+  }
+
+  @Test
   void generalSettingsOfOthersAreNotOverwritten() throws Exception {
     MockMultipartHttpServletRequestBuilder stale = general("Stale");
     // only the topics differ

@@ -6,16 +6,11 @@ import LoadingOverlay from '../../common/LoadingOverlay';
 import { ApiAsyncStatus } from '../../entities/api';
 import { showMessage } from '../common/commonSlice';
 import { exists, unsetPageActionState as unsetUserPageActionState } from '../user/userSlice';
-import {
-  getConferenceDetail,
-  selectPageActionState,
-  unsetPageActionState,
-  updateConferenceOwners,
-} from './conferenceSlice';
-import type { DashboardConferenceTabProps } from './DashboardConferenceTab';
+import { selectPageActionState, unsetPageActionState, updateConferenceOwners } from './conferenceSlice';
+import type { DashboardConferenceSettingsTabProps } from './DashboardConferenceTab';
 
-const DashboardConferenceTabOwner: React.FC<DashboardConferenceTabProps> = (props) => {
-  const { conference } = props;
+const DashboardConferenceTabOwner: React.FC<DashboardConferenceSettingsTabProps> = (props) => {
+  const { conference, onChanged, onSaved } = props;
 
   const dispatch = useAppDispatch();
   const [owners, setOwners] = React.useState<string[]>(
@@ -30,14 +25,18 @@ const DashboardConferenceTabOwner: React.FC<DashboardConferenceTabProps> = (prop
       if (pageActionState.status === ApiAsyncStatus.idle) {
         const message = 'Owners successfully updated.';
         dispatch(showMessage({ variant: 'success', message }));
-        dispatch(getConferenceDetail(conference.uuid));
         dispatch(unsetPageActionState());
+        onSaved('owner');
       } else if (pageActionState.status === ApiAsyncStatus.failed) {
         dispatch(showMessage({ variant: 'danger', message: pageActionState.error ?? '' }));
         dispatch(unsetPageActionState());
       }
     }
-  }, [conference.uuid, dispatch, pageActionState.error, pageActionState.status, pageActionState.type]);
+  }, [dispatch, onSaved, pageActionState.error, pageActionState.status, pageActionState.type]);
+
+  React.useEffect(() => {
+    onChanged('owner', isChanged);
+  }, [isChanged, onChanged]);
 
   const onChangeEmail: React.ChangeEventHandler<HTMLInputElement> = (e) => {
     setEmail(e.target.value.trim());
@@ -69,14 +68,7 @@ const DashboardConferenceTabOwner: React.FC<DashboardConferenceTabProps> = (prop
   const onSubmitOwner = React.useCallback<React.FormEventHandler<HTMLFormElement>>(
     (e) => {
       e.preventDefault();
-      dispatch(updateConferenceOwners({ uuid: conference.uuid, owners, version: conference.version })).then(
-        (action) => {
-          if (updateConferenceOwners.fulfilled.match(action)) {
-            setIsChanged(false);
-          }
-          setEmail('');
-        },
-      );
+      dispatch(updateConferenceOwners({ uuid: conference.uuid, owners, version: conference.version }));
     },
     [conference.uuid, conference.version, dispatch, owners],
   );

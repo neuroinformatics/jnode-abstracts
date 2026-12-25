@@ -161,7 +161,7 @@ public class ConferenceService {
   }
 
   @Transactional
-  public void updateConference(AccountDetails user, String uuid,
+  public ConferenceDto updateConference(AccountDetails user, String uuid,
       ConferenceUpdateForm form) throws AppException {
     final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String shortName = form.getShortName().trim();
@@ -234,10 +234,11 @@ public class ConferenceService {
       conference.getThumbnailBanner()
           .ifPresent(b -> this.fileStorage.write(pathBanners, b.getUuid(), form.getThumbnailFile()));
     }
+    return saveAndReload(user, conference);
   }
 
   @Transactional
-  public void updateConferenceAbstractGroups(AccountDetails user, String uuid,
+  public ConferenceDto updateConferenceAbstractGroups(AccountDetails user, String uuid,
       ConferenceUpdateAbstractGroupsForm form) throws AppException {
     final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     // an empty list is sent as no parameters at all
@@ -273,38 +274,38 @@ public class ConferenceService {
     }
     conference.getAbstractGroups().clear();
     conference.getAbstractGroups().addAll(abstractGroups);
-    this.conferenceRepository.save(conference);
+    return saveAndReload(user, conference);
   }
 
   @Transactional
-  public void updateConferenceGeo(AccountDetails user, String uuid,
+  public ConferenceDto updateConferenceGeo(AccountDetails user, String uuid,
       ConferenceUpdateGeoForm form) throws AppException {
     final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String geo = form.getGeo().trim();
     conference.setGeo(!geo.isEmpty() ? geo : null);
-    this.conferenceRepository.save(conference);
+    return saveAndReload(user, conference);
   }
 
   @Transactional
-  public void updateConferenceSchedule(AccountDetails user, String uuid,
+  public ConferenceDto updateConferenceSchedule(AccountDetails user, String uuid,
       ConferenceUpdateScheduleForm form) throws AppException {
     final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String schedule = form.getSchedule().trim();
     conference.setSchedule(!schedule.isEmpty() ? schedule : null);
-    this.conferenceRepository.save(conference);
+    return saveAndReload(user, conference);
   }
 
   @Transactional
-  public void updateConferenceInfo(AccountDetails user, String uuid,
+  public ConferenceDto updateConferenceInfo(AccountDetails user, String uuid,
       ConferenceUpdateInfoForm form) throws AppException {
     final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
     final String info = form.getInfo().trim();
     conference.setInfo(!info.isEmpty() ? info : null);
-    this.conferenceRepository.save(conference);
+    return saveAndReload(user, conference);
   }
 
   @Transactional
-  public void updateConferenceOwners(AccountDetails user, String uuid,
+  public ConferenceDto updateConferenceOwners(AccountDetails user, String uuid,
       ConferenceUpdateOwnersForm form) throws AppException {
     final Account currentUser = this.permissionService.requireAccount(user);
     final Conference conference = requireCurrentConference(user, uuid, form.getVersion());
@@ -321,7 +322,7 @@ public class ConferenceService {
     }).toList();
     conference.getConferenceOwners().clear();
     conference.getConferenceOwners().addAll(owners);
-    this.conferenceRepository.save(conference);
+    return saveAndReload(user, conference);
   }
 
   /**
@@ -364,6 +365,16 @@ public class ConferenceService {
     AbstractService.requireVersion(conference.getVersion(), version);
     this.entityManager.lock(conference, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
     return conference;
+  }
+
+  /**
+   * Returns the settings as they are stored now, with their new version and in the order of the database, so that the
+   * user can continue with them. Loading them with another request could include changes of others in between.
+   */
+  private ConferenceDto saveAndReload(AccountDetails user, Conference conference) throws AppException {
+    this.conferenceRepository.saveAndFlush(conference);
+    this.entityManager.clear();
+    return getConference(user, conference.getUuid());
   }
 
   private Conference requireManagedConference(AccountDetails user, String uuid) throws AppException {
