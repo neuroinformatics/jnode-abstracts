@@ -4,13 +4,8 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import validateSchema from '../../assets/schema/ScheduleJSON.json?validator';
 import { ApiAsyncStatus } from '../../entities/api';
 import { showMessage } from '../common/commonSlice';
-import {
-  getConferenceDetail,
-  selectPageActionState,
-  unsetPageActionState,
-  updateConferenceSchedule,
-} from './conferenceSlice';
-import type { DashboardConferenceTabProps } from './DashboardConferenceTab';
+import { selectPageActionState, unsetPageActionState, updateConferenceSchedule } from './conferenceSlice';
+import type { DashboardConferenceSettingsTabProps } from './DashboardConferenceTab';
 
 const validateJson = (text: string): boolean => {
   try {
@@ -20,8 +15,8 @@ const validateJson = (text: string): boolean => {
   }
 };
 
-const DashboardConferenceTabSchedule: React.FC<DashboardConferenceTabProps> = (props) => {
-  const { conference } = props;
+const DashboardConferenceTabSchedule: React.FC<DashboardConferenceSettingsTabProps> = (props) => {
+  const { conference, onChanged, onSaved } = props;
 
   const dispatch = useAppDispatch();
   const [schedule, setSchedule] = React.useState<string>(conference.schedule ?? '');
@@ -35,14 +30,18 @@ const DashboardConferenceTabSchedule: React.FC<DashboardConferenceTabProps> = (p
       if (pageActionState.status === ApiAsyncStatus.idle) {
         const message = 'Schedule successfully updated.';
         dispatch(showMessage({ variant: 'success', message }));
-        dispatch(getConferenceDetail(conference.uuid));
         dispatch(unsetPageActionState());
+        onSaved('schedule');
       } else if (pageActionState.status === ApiAsyncStatus.failed) {
         dispatch(showMessage({ variant: 'danger', message: pageActionState.error ?? '' }));
         dispatch(unsetPageActionState());
       }
     }
-  }, [conference.uuid, dispatch, pageActionState.error, pageActionState.status, pageActionState.type]);
+  }, [dispatch, onSaved, pageActionState.error, pageActionState.status, pageActionState.type]);
+
+  React.useEffect(() => {
+    onChanged('schedule', isChanged);
+  }, [isChanged, onChanged]);
 
   const onChangeSchedule: React.ChangeEventHandler<HTMLTextAreaElement> = (e) => {
     setSchedule(e.target.value);
@@ -63,7 +62,6 @@ const DashboardConferenceTabSchedule: React.FC<DashboardConferenceTabProps> = (p
           updateConferenceSchedule({ uuid: conference.uuid, schedule: schedule.trim(), version: conference.version }),
         );
       }
-      setIsChanged(false);
     },
     [conference.uuid, conference.version, dispatch, schedule],
   );

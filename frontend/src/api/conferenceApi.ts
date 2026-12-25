@@ -92,7 +92,7 @@ export const ApiConferenceUpdate = async (
   abstractMaxFigures: number,
   version: number,
   signal: AbortSignal,
-): Promise<ApiSuccessResponse> => {
+): Promise<ConferenceEntity> => {
   // status code: 200
   const formData = new FormData();
   formData.append('isOpen', isOpen ? '1' : '0');
@@ -150,7 +150,7 @@ export const ApiConferenceUpdate = async (
   formData.append('abstractMaxLength', String(abstractMaxLength));
   formData.append('abstractMaxFigures', String(abstractMaxFigures));
   formData.append('version', String(version));
-  const response = await api.put<ApiSuccessResponse>(`/api/conferences/${uuid}`, { body: formData, signal }).json();
+  const response = await api.put<ConferenceEntity>(`/api/conferences/${uuid}`, { body: formData, signal }).json();
   return response;
 };
 
@@ -162,7 +162,7 @@ export interface ApiConferenceAbstractGroupsUpdateParams {
 export const ApiConferenceAbstractGroupsUpdate = async (
   params: ApiConferenceAbstractGroupsUpdateParams,
   signal: AbortSignal,
-): Promise<ApiSuccessResponse> => {
+): Promise<ConferenceEntity> => {
   // status code: 200
   const { uuid, abstractGroups, version } = params;
   const formData = new FormData();
@@ -176,7 +176,7 @@ export const ApiConferenceAbstractGroupsUpdate = async (
     formData.append(`abstractGroups[${idx}].shortName`, abstractGroup.shortName);
   });
   const response = await api
-    .put<ApiSuccessResponse>(`/api/conferences/${uuid}/abstractGroups`, { body: formData, signal })
+    .put<ConferenceEntity>(`/api/conferences/${uuid}/abstractGroups`, { body: formData, signal })
     .json();
   return response;
 };
@@ -186,12 +186,12 @@ export const ApiConferenceGeoUpdate = async (
   geo: string,
   version: number,
   signal: AbortSignal,
-): Promise<ApiSuccessResponse> => {
+): Promise<ConferenceEntity> => {
   // status code: 200
   const formData = new FormData();
   formData.append('geo', geo);
   formData.append('version', String(version));
-  const response = await api.put<ApiSuccessResponse>(`/api/conferences/${uuid}/geo`, { body: formData, signal }).json();
+  const response = await api.put<ConferenceEntity>(`/api/conferences/${uuid}/geo`, { body: formData, signal }).json();
   return response;
 };
 
@@ -200,13 +200,13 @@ export const ApiConferenceScheduleUpdate = async (
   schedule: string,
   version: number,
   signal: AbortSignal,
-): Promise<ApiSuccessResponse> => {
+): Promise<ConferenceEntity> => {
   // status code: 200
   const formData = new FormData();
   formData.append('schedule', schedule);
   formData.append('version', String(version));
   const response = await api
-    .put<ApiSuccessResponse>(`/api/conferences/${uuid}/schedule`, { body: formData, signal })
+    .put<ConferenceEntity>(`/api/conferences/${uuid}/schedule`, { body: formData, signal })
     .json();
   return response;
 };
@@ -216,14 +216,12 @@ export const ApiConferenceInfoUpdate = async (
   info: string,
   version: number,
   signal: AbortSignal,
-): Promise<ApiSuccessResponse> => {
+): Promise<ConferenceEntity> => {
   // status code: 200
   const formData = new FormData();
   formData.append('info', info);
   formData.append('version', String(version));
-  const response = await api
-    .put<ApiSuccessResponse>(`/api/conferences/${uuid}/info`, { body: formData, signal })
-    .json();
+  const response = await api.put<ConferenceEntity>(`/api/conferences/${uuid}/info`, { body: formData, signal }).json();
   return response;
 };
 
@@ -232,7 +230,7 @@ export const ApiConferenceOwnersUpdate = async (
   owners: string[],
   version: number,
   signal: AbortSignal,
-): Promise<ApiSuccessResponse> => {
+): Promise<ConferenceEntity> => {
   // status code: 200
   const formData = new FormData();
   owners.forEach((owner) => {
@@ -240,7 +238,7 @@ export const ApiConferenceOwnersUpdate = async (
   });
   formData.append('version', String(version));
   const response = await api
-    .put<ApiSuccessResponse>(`/api/conferences/${uuid}/owners`, { body: formData, signal })
+    .put<ConferenceEntity>(`/api/conferences/${uuid}/owners`, { body: formData, signal })
     .json();
   return response;
 };

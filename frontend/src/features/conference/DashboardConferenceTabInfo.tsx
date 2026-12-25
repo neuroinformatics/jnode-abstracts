@@ -3,16 +3,11 @@ import React from 'react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { ApiAsyncStatus } from '../../entities/api';
 import { showMessage } from '../common/commonSlice';
-import {
-  getConferenceDetail,
-  selectPageActionState,
-  unsetPageActionState,
-  updateConferenceInfo,
-} from './conferenceSlice';
-import type { DashboardConferenceTabProps } from './DashboardConferenceTab';
+import { selectPageActionState, unsetPageActionState, updateConferenceInfo } from './conferenceSlice';
+import type { DashboardConferenceSettingsTabProps } from './DashboardConferenceTab';
 
-const DashboardConferenceTabInfo: React.FC<DashboardConferenceTabProps> = (props) => {
-  const { conference } = props;
+const DashboardConferenceTabInfo: React.FC<DashboardConferenceSettingsTabProps> = (props) => {
+  const { conference, onChanged, onSaved } = props;
 
   const dispatch = useAppDispatch();
   const [info, setInfo] = React.useState<string>(conference.info ?? '');
@@ -24,14 +19,18 @@ const DashboardConferenceTabInfo: React.FC<DashboardConferenceTabProps> = (props
       if (pageActionState.status === ApiAsyncStatus.idle) {
         const message = 'Info successfully updated.';
         dispatch(showMessage({ variant: 'success', message }));
-        dispatch(getConferenceDetail(conference.uuid));
         dispatch(unsetPageActionState());
+        onSaved('info');
       } else if (pageActionState.status === ApiAsyncStatus.failed) {
         dispatch(showMessage({ variant: 'danger', message: pageActionState.error ?? '' }));
         dispatch(unsetPageActionState());
       }
     }
-  }, [conference.uuid, dispatch, pageActionState.error, pageActionState.status, pageActionState.type]);
+  }, [dispatch, onSaved, pageActionState.error, pageActionState.status, pageActionState.type]);
+
+  React.useEffect(() => {
+    onChanged('info', isChanged);
+  }, [isChanged, onChanged]);
 
   const onChangeInfo: React.ChangeEventHandler<HTMLTextAreaElement> = (e) => {
     setInfo(e.target.value);
@@ -42,7 +41,6 @@ const DashboardConferenceTabInfo: React.FC<DashboardConferenceTabProps> = (props
     (e) => {
       e.preventDefault();
       dispatch(updateConferenceInfo({ uuid: conference.uuid, info: info.trim(), version: conference.version }));
-      setIsChanged(false);
     },
     [conference.uuid, conference.version, dispatch, info],
   );

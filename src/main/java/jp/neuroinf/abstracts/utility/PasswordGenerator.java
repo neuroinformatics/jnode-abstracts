@@ -97,10 +97,4 @@ public class PasswordGenerator {
     }
   }
 
-  public static void main(String[] args) {
-    PasswordGeneratorBuilder builder = new PasswordGenerator.PasswordGeneratorBuilder();
-    PasswordGenerator generator = builder.useLower(true).useUpper(true).useDigit(true).usePunct(true).build();
-    System.out.println(generator.generate(16));
-  }
-
 }

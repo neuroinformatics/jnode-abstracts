@@ -4,13 +4,8 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import validateSchema from '../../assets/schema/GeoJSON.json?validator';
 import { ApiAsyncStatus } from '../../entities/api';
 import { showMessage } from '../common/commonSlice';
-import {
-  getConferenceDetail,
-  selectPageActionState,
-  unsetPageActionState,
-  updateConferenceGeo,
-} from './conferenceSlice';
-import type { DashboardConferenceTabProps } from './DashboardConferenceTab';
+import { selectPageActionState, unsetPageActionState, updateConferenceGeo } from './conferenceSlice';
+import type { DashboardConferenceSettingsTabProps } from './DashboardConferenceTab';
 
 const validateJson = (text: string): boolean => {
   try {
@@ -20,8 +15,8 @@ const validateJson = (text: string): boolean => {
   }
 };
 
-const DashboardConferenceTabMaps: React.FC<DashboardConferenceTabProps> = (props) => {
-  const { conference } = props;
+const DashboardConferenceTabMaps: React.FC<DashboardConferenceSettingsTabProps> = (props) => {
+  const { conference, onChanged, onSaved } = props;
 
   const dispatch = useAppDispatch();
   const [maps, setMaps] = React.useState<string>(conference.geo ?? '');
@@ -35,14 +30,18 @@ const DashboardConferenceTabMaps: React.FC<DashboardConferenceTabProps> = (props
       if (pageActionState.status === ApiAsyncStatus.idle) {
         const message = 'Maps successfully updated.';
         dispatch(showMessage({ variant: 'success', message }));
-        dispatch(getConferenceDetail(conference.uuid));
         dispatch(unsetPageActionState());
+        onSaved('maps');
       } else if (pageActionState.status === ApiAsyncStatus.failed) {
         dispatch(showMessage({ variant: 'danger', message: pageActionState.error ?? '' }));
         dispatch(unsetPageActionState());
       }
     }
-  }, [conference.uuid, dispatch, pageActionState.error, pageActionState.status, pageActionState.type]);
+  }, [dispatch, onSaved, pageActionState.error, pageActionState.status, pageActionState.type]);
+
+  React.useEffect(() => {
+    onChanged('maps', isChanged);
+  }, [isChanged, onChanged]);
 
   const onChangeMaps: React.ChangeEventHandler<HTMLTextAreaElement> = (e) => {
     setMaps(e.target.value);
@@ -61,7 +60,6 @@ const DashboardConferenceTabMaps: React.FC<DashboardConferenceTabProps> = (props
       if (isValid) {
         dispatch(updateConferenceGeo({ uuid: conference.uuid, geo: maps.trim(), version: conference.version }));
       }
-      setIsChanged(false);
     },
     [conference.uuid, conference.version, dispatch, maps],
   );
