@@ -22,7 +22,7 @@ follows the design of GCA-Web and took over its data.
 - JDK 17 or later
 - Node.js 26 and npm for frontend development. The Maven build downloads its own Node.js, so building the jar needs
   only the JDK.
-- MariaDB or MySQL for production and for development with real data. The tests run on MariaDB 10.11, 11.8 and 12.3.
+- MariaDB or MySQL for production and for development with real data. The tests run on MariaDB 10.11 and 12.3.
 
 ## Development
 
@@ -80,7 +80,7 @@ backend log instead of being sent.
 GitHub Actions runs the tests, the linting and the format checks for pull requests and for pushes to `main`. It runs the
 tests on H2 and on each supported version of MariaDB.
 
-The profile `mariadb` needs Docker or Podman. Choose another version with `-Dtest.mariadb.version=11.8`, and add
+The profile `mariadb` needs Docker or Podman. Choose another version with `-Dtest.mariadb.version=12.3`, and add
 `-Dskip.npm -Dskip.installnodenpm` to skip the frontend build. For Podman without root:
 
 ```sh
