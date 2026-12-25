@@ -22,7 +22,8 @@ follows the design of GCA-Web and took over its data.
 - JDK 17 or later
 - Node.js 26 and npm for frontend development. The Maven build downloads its own Node.js, so building the jar needs
   only the JDK.
-- MariaDB or MySQL for production and for development with real data. The tests run on MariaDB 10.11 and 12.3.
+- MariaDB or MySQL for production and for development with real data. The tests run on MariaDB 10.11 and 12.3 for
+  every change, and were run on MySQL 8.4 for version 1.1.0.
 
 ## Development
 
