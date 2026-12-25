@@ -6,12 +6,19 @@ import GeneralPanel from '../../common/GeneralPanel';
 import LoadingOverlay from '../../common/LoadingOverlay';
 import { ApiAsyncStatus, isApiPreparing } from '../../entities/api';
 import { hideMessage, showMessage } from '../common/commonSlice';
-import { logout, selectPageActionState, selectUserInfo, unsetPageActionState } from './userSlice';
+import {
+  logout,
+  selectIsPreparingUserInfo,
+  selectPageActionState,
+  selectUserInfo,
+  unsetPageActionState,
+} from './userSlice';
 
 const LogoutPanel: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const userInfo = useAppSelector(selectUserInfo);
+  const isPreparingUserInfo = useAppSelector(selectIsPreparingUserInfo);
   const pageActionState = useAppSelector(selectPageActionState);
 
   React.useEffect(() => {
@@ -23,11 +30,11 @@ const LogoutPanel: React.FC = () => {
   React.useEffect(() => {
     if (userInfo != null) {
       dispatch(logout());
-    } else {
+    } else if (!isPreparingUserInfo) {
       dispatch(hideMessage());
       navigate('/');
     }
-  }, [dispatch, navigate, userInfo]);
+  }, [dispatch, isPreparingUserInfo, navigate, userInfo]);
 
   React.useEffect(() => {
     if (pageActionState.status === ApiAsyncStatus.failed) {
