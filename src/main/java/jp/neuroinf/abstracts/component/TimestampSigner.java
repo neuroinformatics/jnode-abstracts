@@ -1,12 +1,11 @@
 package jp.neuroinf.abstracts.component;
 
-import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.Date;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import jp.neuroinf.abstracts.core.AppProperties;
 import jp.neuroinf.abstracts.utility.SigningUtility;
 import jp.neuroinf.abstracts.utility.StringUtility;
 
@@ -14,19 +13,33 @@ import jp.neuroinf.abstracts.utility.StringUtility;
 public class TimestampSigner {
 
   private static final String SEPARATOR = ":";
+  private static final int MIN_KEY_LENGTH = 32;
+
   private final SigningUtility signingUtility;
 
-  public TimestampSigner() throws NoSuchAlgorithmException {
-    this.signingUtility = new SigningUtility(SigningUtility.AlgorithmType.ED25519);
+  public TimestampSigner(AppProperties appProperties) {
+    this.signingUtility = new SigningUtility(getKey(appProperties.getSigningKey()));
+  }
+
+  /**
+   * Without a key in the settings, a random one is used until the application stops.
+   */
+  private static byte[] getKey(String signingKey) {
+    if (signingKey == null || signingKey.isBlank()) {
+      final byte[] key = new byte[MIN_KEY_LENGTH];
+      new SecureRandom().nextBytes(key);
+      return key;
+    }
+    if (signingKey.strip().length() < MIN_KEY_LENGTH) {
+      throw new IllegalStateException(
+          String.format("app.signing-key must have at least %d characters", MIN_KEY_LENGTH));
+    }
+    return StringUtility.toBytes(signingKey.strip());
   }
 
   public String sign(String message) {
     String value = String.format("%s%s%d", message, SEPARATOR, now());
-    String signature = this.signingUtility.sign(value);
-    if (signature == null) {
-      return null;
-    }
-    return StringUtility.b64encode(String.format("%s%s%s", value, SEPARATOR, signature));
+    return StringUtility.b64encode(String.format("%s%s%s", value, SEPARATOR, this.signingUtility.sign(value)));
   }
 
   public String unSign(String token, long duration) {
@@ -64,13 +77,4 @@ public class TimestampSigner {
     return new Date().getTime() / 1000;
   }
 
-  public static void main(String[] args) throws Exception {
-    final Logger logger = LoggerFactory.getLogger(TimestampSigner.class);
-    final TimestampSigner signer = new TimestampSigner();
-    String message = "hello";
-    String token = signer.sign(message);
-    logger.info(token);
-    String ret = signer.unSign(token, 10);
-    logger.info(ret);
-  }
 }

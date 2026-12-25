@@ -16,6 +16,11 @@
       "description": "Restricts login to the administrators, so that everyone else only reads the published information."
     },
     {
+      "name": "app.signing-key",
+      "type": "java.lang.String",
+      "description": "The secret key that signs the links in mails, at least 32 characters. Without it the links become invalid when the application restarts."
+    },
+    {
       "name": "app.path.banners",
       "type": "java.lang.String",
       "description": "The file system path where banner images are stored."
