@@ -38,3 +38,26 @@ jobs:
       # includes the frontend build with its type check
       - name: Build and test
         run: ./mvnw -B -ntp clean package
+
+  # the same tests on the supported versions of MariaDB instead of H2
+  mariadb:
+    name: MariaDB ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["10.11", "12.3"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - name: Test
+        run: >-
+          ./mvnw -B -ntp test -Pmariadb -Dtest.mariadb.version=${{ matrix.version }}
+          -Dskip.npm -Dskip.installnodenpm
