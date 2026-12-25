@@ -1,5 +1,5 @@
--- Bring databases created by earlier versions in line with the entities: Hibernate only adds missing tables and columns, and
--- leaves existing constraints as they are.
+-- Bring databases created by earlier versions in line with the entities: Hibernate only added missing tables and columns, and
+-- left existing constraints as they were.
 
 -- a conference is deleted together with its abstracts, and with the groups they are assigned to
 ALTER TABLE abstract DROP CONSTRAINT FK68rgek9jeq595aqljqvmisa79;
@@ -15,3 +15,6 @@ ALTER TABLE abstract_abstract_group ADD CONSTRAINT FK5dqb1fb6gybtdpqdg7epyq1gr F
 
 UPDATE conference SET has_presentation_prefs = FALSE WHERE has_presentation_prefs IS NULL;
 ALTER TABLE conference MODIFY COLUMN has_presentation_prefs bit NOT NULL;
+
+-- counts the changes of an abstract, to notice when two people edit it at the same time
+ALTER TABLE abstract ADD COLUMN version int NOT NULL DEFAULT 0;

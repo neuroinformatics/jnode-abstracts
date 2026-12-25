@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import React from 'react';
 import { Badge, Button, Modal } from 'react-bootstrap';
 import { Link, useBlocker, useNavigate } from 'react-router-dom';
+import { HTTP_STATUS_CONFLICT } from '../../api/utilities';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import LoadingOverlay from '../../common/LoadingOverlay';
 import type { AbstractEntity, StateLogState } from '../../entities/abstract';
@@ -18,6 +19,7 @@ import AbstractStateLogPanel from './AbstractStateLogPanel';
 import {
   createAbstract,
   deleteAbstract,
+  getAbstractDetail,
   selectPageActionState,
   unsetPageActionState,
   updateAbstract,
@@ -73,6 +75,7 @@ const AbstractEditor: React.FC<Props> = (props) => {
     isChangedRef.current = value;
     setIsChangedState(value);
   };
+  const [isConflict, setIsConflict] = React.useState<boolean>(false);
   const [isPreview, setIsPreview] = React.useState<boolean>(false);
   const [confirmState, setConfirmState] = React.useState<StateLogState | null>(null);
   const [isConfirmDelete, setIsConfirmDelete] = React.useState<boolean>(false);
@@ -129,6 +132,12 @@ const AbstractEditor: React.FC<Props> = (props) => {
     onChange({ references: editable.references.map((r, rIdx) => (rIdx === idx ? { ...r, ...changes } : r)) });
   };
 
+  const loadContent = (loaded: AbstractEntity) => {
+    setEditable(toEditableAbstract(loaded));
+    setIsChanged(false);
+    setIsConflict(false);
+  };
+
   /**
    * Saves the content, resolving to the saved abstract or null if saving failed.
    */
@@ -140,9 +149,11 @@ const AbstractEditor: React.FC<Props> = (props) => {
         : await dispatch(updateAbstract({ uuid: abstract.uuid, content }));
     if (createAbstract.fulfilled.match(action) || updateAbstract.fulfilled.match(action)) {
       // reload the content as saved, as the server renumbers the affiliations
-      setEditable(toEditableAbstract(action.payload));
-      setIsChanged(false);
+      loadContent(action.payload);
       return action.payload;
+    }
+    if (updateAbstract.rejected.match(action) && action.meta.status === HTTP_STATUS_CONFLICT) {
+      setIsConflict(true);
     }
     return null;
   };
@@ -169,7 +180,21 @@ const AbstractEditor: React.FC<Props> = (props) => {
     if (isChanged && (await save()) == null) {
       return;
     }
-    dispatch(updateAbstractState({ uuid: abstract.uuid, state, note: '' }));
+    const action = await dispatch(updateAbstractState({ uuid: abstract.uuid, state, note: '' }));
+    if (updateAbstractState.fulfilled.match(action)) {
+      // continue with the version changed by this
+      loadContent(action.payload);
+    }
+  };
+
+  const onLoadCurrent = async () => {
+    if (abstract == null) {
+      return;
+    }
+    const action = await dispatch(getAbstractDetail(abstract.uuid));
+    if (getAbstractDetail.fulfilled.match(action)) {
+      loadContent(action.payload);
+    }
   };
 
   const onConfirmDelete = () => {
@@ -235,6 +260,17 @@ const AbstractEditor: React.FC<Props> = (props) => {
           </button>
         )}
       </div>
+      {isConflict && (
+        <div className="alert alert-danger" role="alert">
+          <p>
+            Someone else changed this abstract after you opened it, so your changes were not saved. Copy what you want
+            to keep, then load the current version and add it there.
+          </p>
+          <button type="button" className="btn btn-sm btn-danger" onClick={onLoadCurrent}>
+            Discard my changes and load the current version
+          </button>
+        </div>
+      )}
       {abstract != null && !canEdit && (
         <p className="alert alert-info">
           {abstract.state === 'Submitted' && conference.isOpen

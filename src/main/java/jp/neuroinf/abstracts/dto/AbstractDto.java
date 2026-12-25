@@ -23,6 +23,7 @@ public class AbstractDto {
   private String topic;
   private LocalDateTime ctime;
   private LocalDateTime mtime;
+  private Integer version;
   private String conferenceUuid;
   private List<AuthorDto> authors;
   private List<AffiliationDto> affiliations;
@@ -47,6 +48,7 @@ public class AbstractDto {
     dto.setTopic(entity.getTopic());
     dto.setCtime(entity.getCtime());
     dto.setMtime(entity.getMtime());
+    dto.setVersion(entity.getVersion());
     dto.setConferenceUuid(entity.getConference().getUuid());
     dto.setAuthors(entity.getAuthors().stream().map(AuthorDto::of).toList());
     dto.setAffiliations(entity.getAffiliations().stream().map(AffiliationDto::of).toList());

@@ -11,10 +11,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jp.neuroinf.abstracts.component.FileStorage;
 import jp.neuroinf.abstracts.core.AccountDetails;
 import jp.neuroinf.abstracts.core.AppProperties;
+import jp.neuroinf.abstracts.core.RestErrorResponseBody;
 import jp.neuroinf.abstracts.core.RestSuccessResponseBody;
 import jp.neuroinf.abstracts.dto.AbstractDto;
 import jp.neuroinf.abstracts.dto.AuthorDto;
@@ -50,16 +53,18 @@ public class AbstractService {
   private final PermissionService permissionService;
   private final FileStorage fileStorage;
   private final AppProperties appProperties;
+  private final EntityManager entityManager;
 
   public AbstractService(AbstractRepository abstractRepository, AccountService accountService,
       ConferenceRepository conferenceRepository, PermissionService permissionService, FileStorage fileStorage,
-      AppProperties appProperties) {
+      AppProperties appProperties, EntityManager entityManager) {
     this.abstractRepository = abstractRepository;
     this.accountService = accountService;
     this.conferenceRepository = conferenceRepository;
     this.permissionService = permissionService;
     this.fileStorage = fileStorage;
     this.appProperties = appProperties;
+    this.entityManager = entityManager;
   }
 
   @Transactional
@@ -124,6 +129,9 @@ public class AbstractService {
     final Account account = this.permissionService.requireAccount(user);
     final Abstract abstract_ = requireAbstract(uuid);
     requireContentEditor(abstract_, account);
+    requireVersion(abstract_, form.getVersion());
+    // count the change also if only authors, affiliations or references differ
+    this.entityManager.lock(abstract_, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
     // replace the child entities, removing the old ones first
     abstract_.getAuthors().clear();
     abstract_.getAffiliations().clear();
@@ -231,6 +239,7 @@ public class AbstractService {
     final Abstract abstract_ = requireAbstract(uuid);
     final Conference conference = abstract_.getConference();
     this.permissionService.requireConferenceManager(conference, account);
+    requireVersion(abstract_, form.getVersion());
     final AbstractGroup abstractGroup = findAbstractGroup(conference, form.getAbstractGroupUuid());
     assignAbstractGroup(abstract_, abstractGroup);
     abstract_.setSortId(toSortId(abstractGroup, form.getNumber()));
@@ -253,6 +262,15 @@ public class AbstractService {
     final AbstractState state = AbstractState.of(abstract_.getState());
     if (state == null || !state.isEditableByOwner(conference.getIsOpen())) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The abstract cannot be edited in its current state");
+    }
+  }
+
+  /**
+   * Requires that the abstract was not changed since the user loaded it, so that no changes of others are overwritten.
+   */
+  private void requireVersion(Abstract abstract_, Integer version) throws ResponseStatusException {
+    if (!abstract_.getVersion().equals(version)) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, RestErrorResponseBody.MESSAGE_CONFLICT);
     }
   }
 

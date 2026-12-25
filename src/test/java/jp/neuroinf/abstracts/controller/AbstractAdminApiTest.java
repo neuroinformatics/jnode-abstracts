@@ -94,6 +94,7 @@ class AbstractAdminApiTest {
     AbstractGroup talk = this.testData.abstractGroup(this.conference, 1, "T");
     Abstract abstract_ = this.testData.abstract_(this.conference, this.abstractOwner, AbstractState.ACCEPTED);
     this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("version", String.valueOf(abstract_.getVersion()))
         .param("abstractGroupUuid", poster.getUuid()).param("number", "12").param("doi", "10.1234/abc")
         .with(login(this.conferenceOwner)).with(csrf()))
         .andExpect(status().isOk())
@@ -102,6 +103,7 @@ class AbstractAdminApiTest {
         .andExpect(jsonPath("$.doi").value("10.1234/abc"));
     // move to another group
     this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("version", String.valueOf(abstract_.getVersion()))
         .param("abstractGroupUuid", talk.getUuid()).param("number", "3")
         .with(login(this.conferenceOwner)).with(csrf()))
         .andExpect(status().isOk())
@@ -110,6 +112,7 @@ class AbstractAdminApiTest {
         .andExpect(jsonPath("$.doi").doesNotExist());
     // remove from groups
     this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("version", String.valueOf(abstract_.getVersion()))
         .param("number", "5")
         .with(login(this.conferenceOwner)).with(csrf()))
         .andExpect(status().isOk())
@@ -121,6 +124,7 @@ class AbstractAdminApiTest {
   void ownerCannotAssignPublicationFields() throws Exception {
     Abstract abstract_ = this.testData.abstract_(this.conference, this.abstractOwner, AbstractState.ACCEPTED);
     this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("version", String.valueOf(abstract_.getVersion()))
         .param("number", "1")
         .with(login(this.abstractOwner)).with(csrf()))
         .andExpect(status().isForbidden());

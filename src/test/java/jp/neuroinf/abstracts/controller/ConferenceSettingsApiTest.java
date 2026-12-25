@@ -156,6 +156,7 @@ class ConferenceSettingsApiTest {
     String groupUuid = retrieve().get("abstractGroups").get(0).get("uuid").asString();
     Abstract abstract_ = this.testData.abstract_(this.conference, null, AbstractState.ACCEPTED);
     this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("version", String.valueOf(abstract_.getVersion()))
         .param("abstractGroupUuid", groupUuid).param("number", "1")
         .with(login(this.owner)).with(csrf()))
         .andExpect(status().isOk());
@@ -188,6 +189,7 @@ class ConferenceSettingsApiTest {
     String groupUuid = retrieve().get("abstractGroups").get(0).get("uuid").asString();
     Abstract abstract_ = this.testData.abstract_(this.conference, null, AbstractState.ACCEPTED);
     this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("version", String.valueOf(abstract_.getVersion()))
         .param("abstractGroupUuid", groupUuid).param("number", "7")
         .with(login(this.owner)).with(csrf()))
         .andExpect(jsonPath("$.sortId").value((2 << 16) + 7));
@@ -319,6 +321,7 @@ class ConferenceSettingsApiTest {
     String groupUuid = retrieve().get("abstractGroups").get(0).get("uuid").asString();
     Abstract abstract_ = this.testData.abstract_(this.conference, null, AbstractState.ACCEPTED);
     this.mockMvc.perform(put("/api/abstracts/{uuid}/publication", abstract_.getUuid())
+        .param("version", String.valueOf(abstract_.getVersion()))
         .param("abstractGroupUuid", groupUuid).param("number", "1")
         .with(login(this.owner)).with(csrf()))
         .andExpect(status().isOk());

@@ -75,6 +75,8 @@ export interface EditableReference {
 }
 
 export interface EditableAbstract {
+  // version of the content being edited, which differs from the current one if someone else saves changes
+  version: number | null;
   title: string;
   text: string;
   topic: string;
@@ -114,6 +116,7 @@ export const newEditableReference = (): EditableReference => ({ key: newEditable
 export const toEditableAbstract = (abstract: AbstractEntity | null): EditableAbstract => {
   if (abstract == null) {
     return {
+      version: null,
       title: '',
       text: '',
       topic: '',
@@ -129,6 +132,7 @@ export const toEditableAbstract = (abstract: AbstractEntity | null): EditableAbs
   }
   const affiliations = [...abstract.affiliations].sort((a, b) => a.position - b.position);
   return {
+    version: abstract.version,
     title: abstract.title ?? '',
     text: abstract.text ?? '',
     topic: abstract.topic ?? '',
@@ -171,6 +175,7 @@ export const toEditableAbstract = (abstract: AbstractEntity | null): EditableAbs
 const toNullable = (value: string): string | null => (value.trim() !== '' ? value.trim() : null);
 
 export const toAbstractEditParams = (editable: EditableAbstract): AbstractEditParams => ({
+  version: editable.version,
   title: editable.title.trim(),
   text: editable.text.trim(),
   topic: toNullable(editable.topic),
