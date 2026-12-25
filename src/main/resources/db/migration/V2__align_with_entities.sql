@@ -8,5 +8,10 @@ ALTER TABLE abstract ADD CONSTRAINT FK68rgek9jeq595aqljqvmisa79 FOREIGN KEY (con
 ALTER TABLE abstract_abstract_group DROP CONSTRAINT FK20vnc7kqgq6lpo97esn2udq52;
 ALTER TABLE abstract_abstract_group ADD CONSTRAINT FK20vnc7kqgq6lpo97esn2udq52 FOREIGN KEY (abstract_group_uuid) REFERENCES abstract_group (uuid) ON DELETE CASCADE;
 
+-- An abstract is deleted together with its assignment to a group. Without this, deleting a conference with assigned
+-- abstracts works only if the database happens to delete the groups before the abstracts, which depends on its version.
+ALTER TABLE abstract_abstract_group DROP CONSTRAINT FK5dqb1fb6gybtdpqdg7epyq1gr;
+ALTER TABLE abstract_abstract_group ADD CONSTRAINT FK5dqb1fb6gybtdpqdg7epyq1gr FOREIGN KEY (abstract_uuid) REFERENCES abstract (uuid) ON DELETE CASCADE;
+
 UPDATE conference SET has_presentation_prefs = FALSE WHERE has_presentation_prefs IS NULL;
 ALTER TABLE conference MODIFY COLUMN has_presentation_prefs bit NOT NULL;

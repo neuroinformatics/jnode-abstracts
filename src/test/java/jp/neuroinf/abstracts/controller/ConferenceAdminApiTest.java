@@ -15,6 +15,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import jakarta.persistence.EntityManager;
 import jp.neuroinf.abstracts.entity.Abstract;
+import jp.neuroinf.abstracts.entity.AbstractAbstractGroup;
+import jp.neuroinf.abstracts.entity.AbstractGroup;
 import jp.neuroinf.abstracts.entity.AbstractState;
 import jp.neuroinf.abstracts.entity.Account;
 import jp.neuroinf.abstracts.entity.AccountFavorites;
@@ -103,6 +105,27 @@ class ConferenceAdminApiTest {
     this.entityManager.clear();
     assertNull(this.conferenceRepository.findFirstByUuid(conferenceUuid));
     assertNull(this.abstractRepository.findFirstByUuid(abstractUuid));
+  }
+
+  @Test
+  void adminDeletesConferenceWithAbstractsAssignedToGroups() throws Exception {
+    Account admin = this.testData.admin();
+    Conference conference = this.testData.conference("DELETE", null);
+    AbstractGroup abstractGroup = this.testData.abstractGroup(conference, 1, "P");
+    Abstract abstract_ = this.testData.abstract_(conference, null, AbstractState.ACCEPTED);
+    AbstractAbstractGroup assigned = new AbstractAbstractGroup();
+    assigned.setAbstract_(abstract_);
+    assigned.setAbstractGroup(abstractGroup);
+    this.entityManager.persist(assigned);
+    // the request loads the entities from the database, whose foreign keys delete the rows that refer to them
+    this.entityManager.flush();
+    this.entityManager.clear();
+    this.mockMvc.perform(delete("/api/conferences/{uuid}", conference.getUuid())
+        .with(login(admin)).with(csrf()))
+        .andExpect(status().isOk());
+    this.entityManager.clear();
+    assertNull(this.conferenceRepository.findFirstByUuid(conference.getUuid()));
+    assertNull(this.abstractRepository.findFirstByUuid(abstract_.getUuid()));
   }
 
   @Test
