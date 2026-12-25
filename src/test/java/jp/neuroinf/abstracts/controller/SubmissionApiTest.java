@@ -22,6 +22,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -188,7 +190,7 @@ class SubmissionApiTest {
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isOk());
     this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid)
-        .param("owners", this.author.getMail()).param("owners", this.chair.getMail())
+        .param("added", this.chair.getMail())
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isOk());
     this.mockMvc.perform(put("/api/abstracts/{uuid}/favorite", uuid).with(login(this.chair)).with(csrf()))
@@ -329,20 +331,58 @@ class SubmissionApiTest {
     String uuid = create(content("Title", "Text"));
     Account coAuthor = this.testData.account("co-" + this.conference.getShortName() + "@example.com");
     this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid)
-        .param("owners", this.author.getMail()).param("owners", coAuthor.getMail())
+        .param("added", coAuthor.getMail())
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.owners.length()").value(2));
     this.mockMvc.perform(get("/api/abstracts/{uuid}", uuid).with(login(coAuthor)))
         .andExpect(status().isOk());
     this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid)
-        .param("owners", coAuthor.getMail())
+        .param("removed", this.author.getMail())
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isForbidden());
     this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid)
-        .param("owners", "nobody@example.com")
+        .param("added", "nobody@example.com")
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isNotFound());
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid).with(login(this.author)).with(csrf()))
+        .andExpect(status().isBadRequest());
+    // removing someone keeps the others
+    this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid)
+        .param("removed", coAuthor.getMail())
+        .with(login(this.author)).with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.owners.length()").value(1))
+        .andExpect(jsonPath("$.owners[0].mail").value(this.author.getMail()));
+  }
+
+  @Test
+  void simultaneousChangesOfOwnersAreCombined() throws Exception {
+    String uuid = create(content("Title", "Text"));
+    List<String> mails = IntStream.range(0, 4)
+        .mapToObj(
+            i -> this.testData.account("co" + i + "-" + this.conference.getShortName() + "@example.com").getMail())
+        .toList();
+    assertEquals(List.of(200, 200, 200, 200), changeOwners(uuid, "added", mails));
+    assertEquals(5, retrieve(uuid).get("owners").size());
+    // one of them has to stay
+    List<String> all = Stream.concat(mails.stream(), Stream.of(this.author.getMail())).toList();
+    assertEquals(List.of(200, 200, 200, 200, 400), changeOwners(uuid, "removed", all));
+  }
+
+  /**
+   * Sends a request for each address at the same time as the chair, giving the sorted statuses.
+   */
+  private List<Integer> changeOwners(String uuid, String parameter, List<String> mails) {
+    List<CompletableFuture<Integer>> requests = mails.stream().map(mail -> CompletableFuture.supplyAsync(() -> {
+      try {
+        return this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid).param(parameter, mail)
+            .with(login(this.chair)).with(csrf())).andReturn().getResponse().getStatus();
+      } catch (Exception e) {
+        throw new IllegalStateException(e);
+      }
+    })).toList();
+    return requests.stream().map(CompletableFuture::join).sorted().toList();
   }
 
   @Test
@@ -462,7 +502,7 @@ class SubmissionApiTest {
   void ownerMailsAreComparedIgnoringCase() throws Exception {
     String uuid = create(content("Title", "Text"));
     this.mockMvc.perform(put("/api/abstracts/{uuid}/owners", uuid)
-        .param("owners", this.author.getMail()).param("owners", this.author.getMail().toUpperCase())
+        .param("added", this.author.getMail()).param("added", this.author.getMail().toUpperCase())
         .with(login(this.author)).with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.owners.length()").value(1));

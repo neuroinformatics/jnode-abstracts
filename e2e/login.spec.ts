@@ -13,6 +13,8 @@ test('signs in and out', async ({ page }) => {
 test('signs out when the logout page is opened directly', async ({ page }) => {
   await signInAs(page, AUTHOR);
   await page.goto('/logout');
+  // the page moves on when this is done
+  await expect(page).toHaveURL('/conferences');
   await expect(page.getByRole('link', { name: 'Login' })).toBeVisible();
   await page.goto('/myabstracts');
   await expect(page).toHaveURL('/login');

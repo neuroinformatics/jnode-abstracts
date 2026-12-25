@@ -28,7 +28,7 @@ const AbstractEditorOwners: React.FC<Props> = (props) => {
     }
     dispatch(exists({ email: mail })).then((action) => {
       if (exists.fulfilled.match(action)) {
-        dispatch(updateAbstractOwners({ uuid: abstract.uuid, owners: [...owners, mail] }));
+        dispatch(updateAbstractOwners({ uuid: abstract.uuid, added: [mail], removed: [] }));
         setEmail('');
       } else {
         dispatch(showMessage({ variant: 'danger', message: action.payload ?? '' }));
@@ -38,7 +38,7 @@ const AbstractEditorOwners: React.FC<Props> = (props) => {
   };
 
   const onClickRemove = (mail: string) => {
-    dispatch(updateAbstractOwners({ uuid: abstract.uuid, owners: owners.filter((o) => o !== mail) }));
+    dispatch(updateAbstractOwners({ uuid: abstract.uuid, added: [], removed: [mail] }));
   };
 
   return (

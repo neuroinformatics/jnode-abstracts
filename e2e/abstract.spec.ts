@@ -1,5 +1,15 @@
 import { expect } from '@playwright/test';
-import { ADMIN, AUTHOR, createAbstract, createConference, saveSettings, signInAs, signOut, test } from './support.ts';
+import {
+  ADMIN,
+  AUTHOR,
+  COAUTHOR,
+  createAbstract,
+  createConference,
+  saveSettings,
+  signInAs,
+  signOut,
+  test,
+} from './support.ts';
 
 // an image of one pixel
 const PNG = Buffer.from(
@@ -48,6 +58,18 @@ test('takes an abstract from the submission to the publication', async ({ page }
   await page.getByRole('link', { name: /Spikes in the cortex/ }).click();
   await expect(page.getByText('RIKEN')).toBeVisible();
   await expect(page.locator('mjx-container')).toBeVisible();
+
+  // users collect it
+  await signInAs(page, AUTHOR);
+  await page.goto('/myabstracts');
+  await page
+    .getByRole('row', { name: /Spikes in the cortex/ })
+    .getByRole('link', { name: 'View' })
+    .click();
+  await page.getByRole('button', { name: 'Add to favourites' }).click();
+  await expect(page.getByRole('button', { name: 'Remove from favourites' })).toBeVisible();
+  await page.goto('/favouriteabstracts');
+  await expect(page.getByRole('link', { name: /Spikes in the cortex/ })).toBeVisible();
 });
 
 test('warns of unsaved changes, and adds figures', async ({ page }) => {
@@ -90,4 +112,27 @@ test('does not overwrite an abstract that someone else changed', async ({ page, 
 
   await other.getByRole('button', { name: 'Discard my changes and load the current version' }).click();
   await expect(other.getByLabel('Title', { exact: true })).toHaveValue('First');
+});
+
+test('combines the changes of the co-editors', async ({ page, context }) => {
+  await signInAs(page, ADMIN);
+  await createConference(page, 'TEAM2030');
+  await saveSettings(page, { Submission: true });
+  await createAbstract(page, 'TEAM2030', 'Written together');
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(other.getByLabel('Email of the co-editor')).toBeVisible();
+
+  const add = async (editor: typeof page, mail: string) => {
+    await editor.getByLabel('Email of the co-editor').fill(mail);
+    await editor.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(editor.getByRole('button', { name: `Remove ${mail}` })).toBeVisible();
+  };
+  await add(page, AUTHOR.mail);
+  // this page does not show the first change yet
+  await add(other, COAUTHOR.mail);
+  await expect(other.getByRole('button', { name: `Remove ${AUTHOR.mail}` })).toBeVisible();
+  await page.getByRole('button', { name: `Remove ${AUTHOR.mail}` }).click();
+  await expect(page.getByRole('button', { name: `Remove ${AUTHOR.mail}` })).toBeHidden();
+  await expect(page.getByRole('button', { name: `Remove ${COAUTHOR.mail}` })).toBeVisible();
 });

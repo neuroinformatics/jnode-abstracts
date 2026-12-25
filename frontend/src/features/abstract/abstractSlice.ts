@@ -137,12 +137,12 @@ export const deleteAbstract = createAsyncThunk<ApiSuccessResponse, string, { rej
 
 export const updateAbstractOwners = createAsyncThunk<
   AbstractEntity,
-  { uuid: string; owners: string[] },
+  { uuid: string; added: string[]; removed: string[] },
   { rejectValue: string }
 >('abstract/owners/update', async (params, thunkApi) => {
-  const { uuid, owners } = params;
+  const { uuid, added, removed } = params;
   try {
-    const abstract = await ApiAbstractOwnersUpdate(uuid, owners, thunkApi.signal);
+    const abstract = await ApiAbstractOwnersUpdate(uuid, added, removed, thunkApi.signal);
     return abstract;
   } catch (e: unknown) {
     const message = await getApiErrorMessage(e);

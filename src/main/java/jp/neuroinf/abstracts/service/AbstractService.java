@@ -162,32 +162,49 @@ public class AbstractService {
   }
 
   /**
-   * Replaces the owners. Owners other than managers cannot remove themselves.
+   * Adds and removes owners. Owners other than managers cannot remove themselves.
    */
   @Transactional
   public AbstractDto updateOwners(AccountDetails user, String uuid, AbstractUpdateOwnersForm form)
       throws AppException {
+    final Abstract abstract_ = this.abstractRepository.findForUpdate(uuid);
+    if (abstract_ == null) {
+      throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_ABSTRACT_DATA);
+    }
     final Account account = this.permissionService.requireAccount(user);
-    final Abstract abstract_ = requireAbstract(uuid);
     if (!this.permissionService.isAbstractEditor(abstract_, account)) {
       throw new AppException(Reason.FORBIDDEN, PermissionService.RESPONSE_MESSAGE_NO_PRIVILEGES);
     }
-    final List<Account> accounts = this.accountService.findAccountsByMail(form.getOwners());
+    final List<Account> added = findAccounts(form.getAdded());
+    final List<Account> removed = findAccounts(form.getRemoved());
+    if (added.isEmpty() && removed.isEmpty()) {
+      throw new AppException(Reason.INVALID, "No users given");
+    }
     if (!this.permissionService.isConferenceManager(abstract_.getConference(), account)
-        && accounts.stream().noneMatch(a -> a.getUuid().equals(account.getUuid()))) {
+        && containsAccount(removed, account)) {
       throw new AppException(Reason.FORBIDDEN, "You cannot remove your own privilege");
     }
-    // keep the rows of the remaining owners, as they are identified by the owner
     abstract_.getAbstractOwners()
-        .removeIf(o -> accounts.stream().noneMatch(a -> a.getUuid().equals(o.getOwner().getUuid())));
-    accounts.stream().filter(a -> !abstract_.isOwner(a)).forEach(a -> {
+        .removeIf(o -> containsAccount(removed, o.getOwner()) && !containsAccount(added, o.getOwner()));
+    added.stream().filter(a -> !abstract_.isOwner(a)).forEach(a -> {
       final AbstractOwners owner = new AbstractOwners();
       owner.setAbstract_(abstract_);
       owner.setOwner(a);
       abstract_.getAbstractOwners().add(owner);
     });
+    if (abstract_.getAbstractOwners().isEmpty()) {
+      throw new AppException(Reason.INVALID, "The last co-editor cannot be removed");
+    }
     this.abstractRepository.flush();
     return AbstractDto.of(abstract_);
+  }
+
+  private List<Account> findAccounts(List<String> mails) throws AppException {
+    return mails != null && !mails.isEmpty() ? this.accountService.findAccountsByMail(mails) : List.of();
+  }
+
+  private static boolean containsAccount(List<Account> accounts, Account account) {
+    return accounts.stream().anyMatch(a -> a.getUuid().equals(account.getUuid()));
   }
 
   /**
