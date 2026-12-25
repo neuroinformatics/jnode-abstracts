@@ -16,22 +16,21 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.transaction.Transactional;
 import jp.neuroinf.abstracts.component.EmailTemplateSender;
 import jp.neuroinf.abstracts.component.MailLimiter;
 import jp.neuroinf.abstracts.component.TimestampSigner;
 import jp.neuroinf.abstracts.core.AccountDetails;
+import jp.neuroinf.abstracts.core.AppException;
+import jp.neuroinf.abstracts.core.AppException.Reason;
 import jp.neuroinf.abstracts.core.AppProperties;
 import jp.neuroinf.abstracts.core.LoginRestrictedException;
-import jp.neuroinf.abstracts.core.RestSuccessResponseBody;
 import jp.neuroinf.abstracts.dto.AccountDto;
 import jp.neuroinf.abstracts.entity.Account;
 import jp.neuroinf.abstracts.form.UsersChangeEmailForm;
@@ -44,8 +43,8 @@ import jp.neuroinf.abstracts.form.UsersResetPasswordForm;
 import jp.neuroinf.abstracts.form.UsersUpdateForm;
 import jp.neuroinf.abstracts.repository.AccountRepository;
 import jp.neuroinf.abstracts.utility.PasswordGenerator;
-import jp.neuroinf.abstracts.utility.StringUtility;
 import jp.neuroinf.abstracts.utility.PasswordGenerator.PasswordGeneratorBuilder;
+import jp.neuroinf.abstracts.utility.StringUtility;
 
 @Service
 public class AccountService implements UserDetailsService {
@@ -98,30 +97,28 @@ public class AccountService implements UserDetailsService {
     return new AccountDetails(account);
   }
 
-  public AccountDto getCurrentUser(AccountDetails user) throws ResponseStatusException {
+  public AccountDto getCurrentUser(AccountDetails user) throws AppException {
     Account account = this.permissionService.requireAccount(user);
     return AccountDto.of(account, this.permissionService.isAdmin(account));
   }
 
-  public RestSuccessResponseBody exists(AccountDetails user, UsersExistsForm form) throws ResponseStatusException {
+  public void exists(AccountDetails user, UsersExistsForm form) throws AppException {
     this.permissionService.requireAccount(user);
     Account account = this.accountRepository.findFirstByMail(form.getEmail());
     if (account == null) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account with this email does not exist");
+      throw new AppException(Reason.NOT_FOUND, "Account with this email does not exist");
     }
-    return new RestSuccessResponseBody("found");
   }
 
   /**
    * Mails a link to set a new password. The answer is the same whether the account exists or not, and does not wait
    * for the mail, so that neither the answer nor its time tells which addresses have accounts.
    */
-  public RestSuccessResponseBody requestPasswordReset(UsersRequestPasswordResetForm form)
-      throws ResponseStatusException {
+  public void requestPasswordReset(UsersRequestPasswordResetForm form)
+      throws AppException {
     final String email = form.getEmail();
     requireLoginAllowed(email);
     this.taskExecutor.execute(() -> mailResetLink(email));
-    return new RestSuccessResponseBody("success");
   }
 
   private void mailResetLink(String email) {
@@ -147,41 +144,39 @@ public class AccountService implements UserDetailsService {
    * Sets the new password chosen by the user. The token holds a fingerprint of the password, so that it can be used
    * only until the password changes.
    */
-  public RestSuccessResponseBody resetPassword(UsersResetPasswordForm form) throws ResponseStatusException {
+  public void resetPassword(UsersResetPasswordForm form) throws AppException {
     final String message = this.timestampSigner.unSign(form.getToken(), RESET_TOKEN_DURATION_SECONDS);
     final String[] emailFingerprint = message != null
         ? StringUtility.rSplit(RESET_TOKEN_SEPARATOR, message)
         : new String[0];
     if (emailFingerprint.length != 2) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_INVALID_TOKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_INVALID_TOKEN);
     }
     requireLoginAllowed(emailFingerprint[0]);
     final Account account = this.accountRepository.findFirstByMail(emailFingerprint[0]);
     if (account == null || !passwordFingerprint(account).equals(emailFingerprint[1])) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_INVALID_TOKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_INVALID_TOKEN);
     }
     account.setPassword(this.passwordEncoder.encode(form.getNewPassword()));
     this.accountRepository.save(account);
-    return new RestSuccessResponseBody("success");
   }
 
-  public RestSuccessResponseBody changePassword(AccountDetails user, String uuid, UsersChangePasswordForm form)
-      throws ResponseStatusException {
+  public void changePassword(AccountDetails user, String uuid, UsersChangePasswordForm form)
+      throws AppException {
     Account currentUser = this.permissionService.requireAccount(user);
     boolean isAdmin = this.permissionService.isAdmin(currentUser);
     Account account = this.accountRepository.findFirstByUuid(uuid);
     if (account == null) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invalid user id");
+      throw new AppException(Reason.NOT_FOUND, "Invalid user id");
     }
     if (!account.getUuid().equals(currentUser.getUuid()) && !isAdmin) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You don't have privileges");
+      throw new AppException(Reason.FORBIDDEN, "You don't have privileges");
     }
     if (!this.passwordEncoder.matches(form.getOldPassword(), account.getPassword()) && !isAdmin) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password mismatched");
+      throw new AppException(Reason.INVALID, "Password mismatched");
     }
     account.setPassword(this.passwordEncoder.encode(form.getNewPassword()));
     this.accountRepository.save(account);
-    return new RestSuccessResponseBody("success");
   }
 
   /**
@@ -189,19 +184,19 @@ public class AccountService implements UserDetailsService {
    * it, so that the account does not end up with a mistyped address or one of someone else. Admins change the address
    * of other accounts at once.
    */
-  public RestSuccessResponseBody changeEmail(AccountDetails user, String uuid, UsersChangeEmailForm form)
-      throws ResponseStatusException {
+  public void changeEmail(AccountDetails user, String uuid, UsersChangeEmailForm form)
+      throws AppException {
     Account currentUser = this.permissionService.requireAccount(user);
     boolean isAdmin = this.permissionService.isAdmin(currentUser);
     Account account = this.accountRepository.findFirstByUuid(uuid);
     if (account == null) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invalid user id");
+      throw new AppException(Reason.NOT_FOUND, "Invalid user id");
     }
     if (!account.getUuid().equals(currentUser.getUuid()) && !isAdmin) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You don't have privileges");
+      throw new AppException(Reason.FORBIDDEN, "You don't have privileges");
     }
     if (!this.passwordEncoder.matches(form.getPassword(), account.getPassword()) && !isAdmin) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password mismatched");
+      throw new AppException(Reason.INVALID, "Password mismatched");
     }
     requireMailAvailable(account, form.getEmail(), isAdmin);
     if (account.getUuid().equals(currentUser.getUuid())) {
@@ -209,12 +204,11 @@ public class AccountService implements UserDetailsService {
     } else {
       saveMail(account, form.getEmail());
     }
-    return new RestSuccessResponseBody("success");
   }
 
-  private void mailConfirmationLink(Account account, String email) throws ResponseStatusException {
+  private void mailConfirmationLink(Account account, String email) throws AppException {
     if (!this.mailLimiter.tryAcquire("confirmEmail", account.getUuid())) {
-      throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+      throw new AppException(Reason.TOO_MANY_REQUESTS,
           "Too many mails requested. Please try again later.");
     }
     final String token = this.timestampSigner.sign(String.join(EMAIL_TOKEN_SEPARATOR, EMAIL_TOKEN_PREFIX,
@@ -224,7 +218,7 @@ public class AccountService implements UserDetailsService {
     variables.put("confirmUrl", String.format("%s/confirmemail?token=%s", this.appProperties.getUrl(),
         URLEncoder.encode(token, StandardCharsets.UTF_8)));
     if (!this.emailTemplateSender.send(email, "Confirm your email address", "confirmEmail", variables)) {
-      throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to send mail");
+      throw new AppException(Reason.FAILED, "Failed to send mail");
     }
   }
 
@@ -233,45 +227,44 @@ public class AccountService implements UserDetailsService {
    * device. The token holds a fingerprint of the account, so that it can be used only until the address or the
    * password changes.
    */
-  public RestSuccessResponseBody confirmEmail(UsersConfirmEmailForm form) throws ResponseStatusException {
+  public void confirmEmail(UsersConfirmEmailForm form) throws AppException {
     final String message = this.timestampSigner.unSign(form.getToken(), EMAIL_TOKEN_DURATION_SECONDS);
     final String[] parts = message != null ? message.split(EMAIL_TOKEN_SEPARATOR, 4) : new String[0];
     if (parts.length != 4 || !EMAIL_TOKEN_PREFIX.equals(parts[0])) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_INVALID_TOKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_INVALID_TOKEN);
     }
     final Account account = this.accountRepository.findFirstByUuid(parts[1]);
     if (account == null || !account.getIsActive() || !emailFingerprint(account).equals(parts[2])) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_INVALID_TOKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_INVALID_TOKEN);
     }
     requireLoginAllowed(account.getMail());
     // the address may have been taken since the link was sent
     requireMailAvailable(account, parts[3], this.permissionService.isAdmin(account));
     saveMail(account, parts[3]);
-    return new RestSuccessResponseBody("success");
   }
 
-  private void requireMailAvailable(Account account, String email, boolean isAdmin) throws ResponseStatusException {
+  private void requireMailAvailable(Account account, String email, boolean isAdmin) throws AppException {
     final Account owner = this.accountRepository.findFirstByMail(email);
     if (owner != null && !owner.getUuid().equals(account.getUuid())) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_MAIL_TAKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_MAIL_TAKEN);
     }
     // site admins are identified by their mail, so only admins may give an account an admin address
     if (!isAdmin && isAdminMail(email)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_MAIL_TAKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_MAIL_TAKEN);
     }
   }
 
-  private void saveMail(Account account, String email) throws ResponseStatusException {
+  private void saveMail(Account account, String email) throws AppException {
     account.setMail(email);
     try {
       this.accountRepository.saveAndFlush(account);
     } catch (DataIntegrityViolationException e) {
       // taken by someone else since the check
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_MAIL_TAKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_MAIL_TAKEN);
     }
   }
 
-  public List<AccountDto> listAccounts(AccountDetails user) throws ResponseStatusException {
+  public List<AccountDto> listAccounts(AccountDetails user) throws AppException {
     this.permissionService.requireAdmin(user);
     return this.accountRepository.findAll(Sort.by("lastName", "firstName", "mail")).stream()
         .map(a -> AccountDto.of(a, this.permissionService.isAdmin(a))).toList();
@@ -282,11 +275,11 @@ public class AccountService implements UserDetailsService {
    * on purpose: the account is committed before the mail goes out, so that no mail is sent for an account that was
    * not saved.
    */
-  public AccountDto createAccount(AccountDetails user, UsersCreateForm form) throws ResponseStatusException {
+  public AccountDto createAccount(AccountDetails user, UsersCreateForm form) throws AppException {
     this.permissionService.requireAdmin(user);
     final String email = form.getEmail().trim();
     if (this.accountRepository.findFirstByMail(email) != null) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_MAIL_TAKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_MAIL_TAKEN);
     }
     final String password = generatePassword();
     final Account account = new Account();
@@ -300,7 +293,7 @@ public class AccountService implements UserDetailsService {
       saved = this.accountRepository.saveAndFlush(account);
     } catch (DataIntegrityViolationException e) {
       // created by someone else since the check above
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, RESPONSE_MESSAGE_MAIL_TAKEN);
+      throw new AppException(Reason.INVALID, RESPONSE_MESSAGE_MAIL_TAKEN);
     }
     final Map<String, Object> variables = new HashMap<>();
     variables.put("firstName", saved.getFirstName());
@@ -308,7 +301,7 @@ public class AccountService implements UserDetailsService {
     variables.put("password", password);
     variables.put("loginUrl", String.format("%s/login", this.appProperties.getUrl()));
     if (!this.emailTemplateSender.send(saved.getMail(), "Your account", "createAccount", variables)) {
-      throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+      throw new AppException(Reason.FAILED,
           "The account was created, but the mail with the password could not be sent."
               + " Ask the user to reset the password with 'Forgot password'.");
     }
@@ -317,14 +310,14 @@ public class AccountService implements UserDetailsService {
 
   @Transactional
   public AccountDto updateAccount(AccountDetails user, String uuid, UsersUpdateForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account currentUser = this.permissionService.requireAdmin(user);
     final Account account = this.accountRepository.findFirstByUuid(uuid);
     if (account == null) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invalid user id");
+      throw new AppException(Reason.NOT_FOUND, "Invalid user id");
     }
     if (account.getUuid().equals(currentUser.getUuid()) && !form.getIsActive()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot deactivate your own account");
+      throw new AppException(Reason.INVALID, "You cannot deactivate your own account");
     }
     account.setFirstName(form.getFirstName().trim());
     account.setLastName(form.getLastName().trim());
@@ -336,9 +329,9 @@ public class AccountService implements UserDetailsService {
   /**
    * Password resets are refused to users who cannot log in while the site is read-only.
    */
-  private void requireLoginAllowed(String email) throws ResponseStatusException {
+  private void requireLoginAllowed(String email) throws AppException {
     if (this.appProperties.getReadOnly() && !this.appProperties.getAdmins().contains(email)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, LoginRestrictedException.MESSAGE);
+      throw new AppException(Reason.FORBIDDEN, LoginRestrictedException.MESSAGE);
     }
   }
 
@@ -386,12 +379,12 @@ public class AccountService implements UserDetailsService {
   /**
    * Finds the accounts of the given mail addresses, which are compared ignoring case like the database does.
    */
-  public List<Account> findAccountsByMail(List<String> mails) throws ResponseStatusException {
+  public List<Account> findAccountsByMail(List<String> mails) throws AppException {
     final List<String> distinctMails = mails.stream().map(String::strip).map(m -> m.toLowerCase(Locale.ROOT))
         .distinct().toList();
     final List<Account> accounts = this.accountRepository.findByLowerCaseMailIn(distinctMails);
     if (accounts.size() != distinctMails.size()) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Some users not found");
+      throw new AppException(Reason.NOT_FOUND, "Some users not found");
     }
     return accounts;
   }

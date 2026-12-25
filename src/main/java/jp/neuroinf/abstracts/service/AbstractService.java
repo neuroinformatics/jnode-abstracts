@@ -7,18 +7,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jp.neuroinf.abstracts.component.FileStorage;
 import jp.neuroinf.abstracts.core.AccountDetails;
+import jp.neuroinf.abstracts.core.AppException;
+import jp.neuroinf.abstracts.core.AppException.Reason;
 import jp.neuroinf.abstracts.core.AppProperties;
-import jp.neuroinf.abstracts.core.RestErrorResponseBody;
-import jp.neuroinf.abstracts.core.RestSuccessResponseBody;
 import jp.neuroinf.abstracts.dto.AbstractDto;
 import jp.neuroinf.abstracts.dto.AuthorDto;
 import jp.neuroinf.abstracts.entity.Abstract;
@@ -44,7 +42,6 @@ import jp.neuroinf.abstracts.repository.ConferenceRepository;
 @Service
 public class AbstractService {
 
-  private static final String RESPONSE_MESSAGE_SUCCESS = "success";
   private static final String RESPONSE_MESSAGE_NO_ABSTRACT_DATA = "no abstract data found";
 
   private final AbstractRepository abstractRepository;
@@ -68,11 +65,11 @@ public class AbstractService {
   }
 
   @Transactional
-  public AbstractDto getAbstract(AccountDetails user, String uuid) throws ResponseStatusException {
+  public AbstractDto getAbstract(AccountDetails user, String uuid) throws AppException {
     Account account = this.permissionService.findAccount(user);
     Abstract abstract_ = this.abstractRepository.findFirstByUuid(uuid);
     if (abstract_ == null || !this.permissionService.isAbstractReadable(abstract_, account)) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, RESPONSE_MESSAGE_NO_ABSTRACT_DATA);
+      throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_ABSTRACT_DATA);
     }
     AbstractDto dto = AbstractDto.of(abstract_);
     if (!this.permissionService.isAbstractEditor(abstract_, account)) {
@@ -89,7 +86,7 @@ public class AbstractService {
    * Lists the abstracts owned by the logged in user, in all conferences.
    */
   @Transactional
-  public List<AbstractDto> getOwnAbstracts(AccountDetails user) throws ResponseStatusException {
+  public List<AbstractDto> getOwnAbstracts(AccountDetails user) throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     return this.abstractRepository.findByOwner(account.getUuid()).stream().map(AbstractDto::of).toList();
   }
@@ -99,14 +96,14 @@ public class AbstractService {
    */
   @Transactional
   public AbstractDto createAbstract(AccountDetails user, String conferenceUuid, AbstractEditForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Conference conference = this.conferenceRepository.findFirstByUuid(conferenceUuid);
     if (conference == null) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "no conference data found");
+      throw new AppException(Reason.NOT_FOUND, "no conference data found");
     }
     if (!conference.getIsOpen() && !this.permissionService.isConferenceManager(conference, account)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The conference is not open for submission");
+      throw new AppException(Reason.FORBIDDEN, "The conference is not open for submission");
     }
     final Abstract abstract_ = new Abstract();
     abstract_.setConference(conference);
@@ -125,7 +122,7 @@ public class AbstractService {
 
   @Transactional
   public AbstractDto updateAbstract(AccountDetails user, String uuid, AbstractEditForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Abstract abstract_ = requireAbstract(uuid);
     requireContentEditor(abstract_, account);
@@ -146,14 +143,14 @@ public class AbstractService {
    * Deletes an abstract. Owners can delete it only while it has not been submitted.
    */
   @Transactional
-  public RestSuccessResponseBody deleteAbstract(AccountDetails user, String uuid) throws ResponseStatusException {
+  public void deleteAbstract(AccountDetails user, String uuid) throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Abstract abstract_ = requireAbstract(uuid);
     final boolean isManager = this.permissionService.isConferenceManager(abstract_.getConference(), account);
     final boolean isOwnerDeletable = abstract_.isOwner(account)
         && AbstractState.IN_PREPARATION.matches(abstract_.getState());
     if (!isManager && !isOwnerDeletable) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only abstracts in preparation can be deleted");
+      throw new AppException(Reason.FORBIDDEN, "Only abstracts in preparation can be deleted");
     }
     final List<String> figureUuids = abstract_.getFigures().stream().map(Figure::getUuid).toList();
     // detach favorites from the accounts too, as they would otherwise still refer to the deleted abstract
@@ -162,7 +159,6 @@ public class AbstractService {
     this.abstractRepository.delete(abstract_);
     this.abstractRepository.flush();
     figureUuids.forEach(figureUuid -> this.fileStorage.delete(this.appProperties.getPathFigures(), figureUuid));
-    return new RestSuccessResponseBody(RESPONSE_MESSAGE_SUCCESS);
   }
 
   /**
@@ -170,16 +166,16 @@ public class AbstractService {
    */
   @Transactional
   public AbstractDto updateOwners(AccountDetails user, String uuid, AbstractUpdateOwnersForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Abstract abstract_ = requireAbstract(uuid);
     if (!this.permissionService.isAbstractEditor(abstract_, account)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, PermissionService.RESPONSE_MESSAGE_NO_PRIVILEGES);
+      throw new AppException(Reason.FORBIDDEN, PermissionService.RESPONSE_MESSAGE_NO_PRIVILEGES);
     }
     final List<Account> accounts = this.accountService.findAccountsByMail(form.getOwners());
     if (!this.permissionService.isConferenceManager(abstract_.getConference(), account)
         && accounts.stream().noneMatch(a -> a.getUuid().equals(account.getUuid()))) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot remove your own privilege");
+      throw new AppException(Reason.FORBIDDEN, "You cannot remove your own privilege");
     }
     // keep the rows of the remaining owners, as they are identified by the owner
     abstract_.getAbstractOwners()
@@ -199,30 +195,30 @@ public class AbstractService {
    */
   @Transactional
   public AbstractDto updateState(AccountDetails user, String uuid, AbstractUpdateStateForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Abstract abstract_ = requireAbstract(uuid);
     final Conference conference = abstract_.getConference();
     if (!this.permissionService.isAbstractEditor(abstract_, account)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, PermissionService.RESPONSE_MESSAGE_NO_PRIVILEGES);
+      throw new AppException(Reason.FORBIDDEN, PermissionService.RESPONSE_MESSAGE_NO_PRIVILEGES);
     }
     final AbstractState from = AbstractState.of(abstract_.getState());
     final AbstractState to = AbstractState.of(form.getState());
     if (from == null || to == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid state");
+      throw new AppException(Reason.INVALID, "Invalid state");
     }
     final boolean canOwnerTransition = abstract_.isOwner(account)
         && from.canOwnerTransitionTo(to, conference.getIsOpen());
     final boolean canManagerTransition = this.permissionService.isConferenceManager(conference, account)
         && from.canManagerTransitionTo(to);
     if (!canOwnerTransition && !canManagerTransition) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+      throw new AppException(Reason.FORBIDDEN,
           String.format("The state cannot be changed from %s to %s", from.getValue(), to.getValue()));
     }
     if (to == AbstractState.SUBMITTED) {
       final List<String> problems = getSubmissionProblems(abstract_);
       if (!problems.isEmpty()) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+        throw new AppException(Reason.INVALID,
             "The abstract cannot be submitted: " + String.join(", ", problems));
       }
     }
@@ -234,7 +230,7 @@ public class AbstractService {
 
   @Transactional
   public AbstractDto updatePublication(AccountDetails user, String uuid, AbstractUpdatePublicationForm form)
-      throws ResponseStatusException {
+      throws AppException {
     final Account account = this.permissionService.requireAccount(user);
     final Abstract abstract_ = requireAbstract(uuid);
     final Conference conference = abstract_.getConference();
@@ -251,51 +247,51 @@ public class AbstractService {
   /**
    * Requires that the account may edit the content: managers always, owners while the state allows it.
    */
-  void requireContentEditor(Abstract abstract_, Account account) throws ResponseStatusException {
+  void requireContentEditor(Abstract abstract_, Account account) throws AppException {
     final Conference conference = abstract_.getConference();
     if (this.permissionService.isConferenceManager(conference, account)) {
       return;
     }
     if (!abstract_.isOwner(account)) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, PermissionService.RESPONSE_MESSAGE_NO_PRIVILEGES);
+      throw new AppException(Reason.FORBIDDEN, PermissionService.RESPONSE_MESSAGE_NO_PRIVILEGES);
     }
     final AbstractState state = AbstractState.of(abstract_.getState());
     if (state == null || !state.isEditableByOwner(conference.getIsOpen())) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The abstract cannot be edited in its current state");
+      throw new AppException(Reason.FORBIDDEN, "The abstract cannot be edited in its current state");
     }
   }
 
   /**
    * Requires that the abstract was not changed since the user loaded it, so that no changes of others are overwritten.
    */
-  private void requireVersion(Abstract abstract_, Integer version) throws ResponseStatusException {
+  private void requireVersion(Abstract abstract_, Integer version) throws AppException {
     if (!abstract_.getVersion().equals(version)) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, RestErrorResponseBody.MESSAGE_CONFLICT);
+      throw new AppException(Reason.CONFLICT, AppException.MESSAGE_CONFLICT);
     }
   }
 
-  Abstract requireAbstract(String uuid) throws ResponseStatusException {
+  Abstract requireAbstract(String uuid) throws AppException {
     final Abstract abstract_ = this.abstractRepository.findFirstByUuid(uuid);
     if (abstract_ == null) {
-      throw new ResponseStatusException(HttpStatus.NOT_FOUND, RESPONSE_MESSAGE_NO_ABSTRACT_DATA);
+      throw new AppException(Reason.NOT_FOUND, RESPONSE_MESSAGE_NO_ABSTRACT_DATA);
     }
     return abstract_;
   }
 
-  private void applyContent(Abstract abstract_, AbstractEditForm form) throws ResponseStatusException {
+  private void applyContent(Abstract abstract_, AbstractEditForm form) throws AppException {
     final Conference conference = abstract_.getConference();
     final String text = form.getText().strip();
     if (conference.getAbstractMaxLength() > 0 && text.length() > conference.getAbstractMaxLength()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+      throw new AppException(Reason.INVALID,
           String.format("The abstract text exceeds %d characters", conference.getAbstractMaxLength()));
     }
     final String topic = trimToNull(form.getTopic());
     if (topic != null && conference.getTopics().stream().noneMatch(t -> t.getTopic().equals(topic))) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid topic");
+      throw new AppException(Reason.INVALID, "Invalid topic");
     }
     final int numAffiliations = form.getAffiliations().size();
     if (form.getAuthors().stream().flatMap(a -> a.getAffiliations().stream()).anyMatch(i -> i >= numAffiliations)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid affiliation of an author");
+      throw new AppException(Reason.INVALID, "Invalid affiliation of an author");
     }
     abstract_.setTitle(form.getTitle().strip());
     abstract_.setText(text);
@@ -392,12 +388,12 @@ public class AbstractService {
     return problems;
   }
 
-  private AbstractGroup findAbstractGroup(Conference conference, String uuid) throws ResponseStatusException {
+  private AbstractGroup findAbstractGroup(Conference conference, String uuid) throws AppException {
     if (uuid == null) {
       return null;
     }
     return conference.getAbstractGroups().stream().filter(g -> g.getUuid().equals(uuid)).findFirst()
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid abstract group"));
+        .orElseThrow(() -> new AppException(Reason.INVALID, "Invalid abstract group"));
   }
 
   private void assignAbstractGroup(Abstract abstract_, AbstractGroup abstractGroup) {

@@ -5,9 +5,10 @@ import java.io.InputStream;
 import java.util.HexFormat;
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.core.io.InputStreamSource;
+
+import jp.neuroinf.abstracts.core.AppException;
+import jp.neuroinf.abstracts.core.AppException.Reason;
 
 public class ImageUtility {
 
@@ -23,15 +24,15 @@ public class ImageUtility {
   /**
    * Requires a JPEG, PNG or GIF image, told by the content of the file, as its declared type may be anything.
    */
-  public static void requireImage(MultipartFile file) throws ResponseStatusException {
+  public static void requireImage(InputStreamSource file) throws AppException {
     final String head;
     try (InputStream inputStream = file.getInputStream()) {
       head = HexFormat.of().formatHex(inputStream.readNBytes(MAX_SIGNATURE_LENGTH));
     } catch (IOException e) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Failed to read the file", e);
+      throw new AppException(Reason.INVALID, "Failed to read the file", e);
     }
     if (SIGNATURES.stream().noneMatch(head::startsWith)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only JPEG, PNG or GIF images are allowed");
+      throw new AppException(Reason.INVALID, "Only JPEG, PNG or GIF images are allowed");
     }
   }
 

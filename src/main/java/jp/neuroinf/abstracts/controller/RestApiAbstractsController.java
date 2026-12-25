@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.validation.Valid;
 import jp.neuroinf.abstracts.core.AccountDetails;
@@ -40,58 +39,58 @@ public class RestApiAbstractsController {
   }
 
   @GetMapping("/{uuid}")
-  public AbstractDto retrieveAbstract(@AuthenticationPrincipal AccountDetails user, @PathVariable String uuid)
-      throws ResponseStatusException {
+  public AbstractDto retrieveAbstract(@AuthenticationPrincipal AccountDetails user, @PathVariable String uuid) {
     return this.abstractService.getAbstract(user, uuid);
   }
 
   @PutMapping("/{uuid}")
   public AbstractDto updateAbstract(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid, @Valid @RequestBody AbstractEditForm form)
-      throws ResponseStatusException {
+      @PathVariable("uuid") String uuid, @Valid @RequestBody AbstractEditForm form) {
     return this.abstractService.updateAbstract(user, uuid, form);
   }
 
   @DeleteMapping("/{uuid}")
   public RestSuccessResponseBody deleteAbstract(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid) throws ResponseStatusException {
-    return this.abstractService.deleteAbstract(user, uuid);
+      @PathVariable("uuid") String uuid) {
+    this.abstractService.deleteAbstract(user, uuid);
+    return RestSuccessResponseBody.SUCCESS;
   }
 
   @PutMapping("/{uuid}/owners")
   public AbstractDto updateAbstractOwners(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid, @Valid AbstractUpdateOwnersForm form) throws ResponseStatusException {
+      @PathVariable("uuid") String uuid, @Valid AbstractUpdateOwnersForm form) {
     return this.abstractService.updateOwners(user, uuid, form);
   }
 
   @PostMapping("/{uuid}/figures")
   public AbstractDto uploadAbstractFigure(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid, @Valid FigureUploadForm form) throws ResponseStatusException {
+      @PathVariable("uuid") String uuid, @Valid FigureUploadForm form) {
     return this.figureService.uploadFigure(user, uuid, form);
   }
 
   @PutMapping("/{uuid}/favorite")
   public RestSuccessResponseBody addAbstractFavorite(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid) throws ResponseStatusException {
-    return this.favoriteService.addFavorite(user, uuid);
+      @PathVariable("uuid") String uuid) {
+    this.favoriteService.addFavorite(user, uuid);
+    return RestSuccessResponseBody.SUCCESS;
   }
 
   @DeleteMapping("/{uuid}/favorite")
   public RestSuccessResponseBody removeAbstractFavorite(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid) throws ResponseStatusException {
-    return this.favoriteService.removeFavorite(user, uuid);
+      @PathVariable("uuid") String uuid) {
+    this.favoriteService.removeFavorite(user, uuid);
+    return RestSuccessResponseBody.SUCCESS;
   }
 
   @PutMapping("/{uuid}/state")
   public AbstractDto updateAbstractState(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid, @Valid AbstractUpdateStateForm form) throws ResponseStatusException {
+      @PathVariable("uuid") String uuid, @Valid AbstractUpdateStateForm form) {
     return this.abstractService.updateState(user, uuid, form);
   }
 
   @PutMapping("/{uuid}/publication")
   public AbstractDto updateAbstractPublication(@AuthenticationPrincipal AccountDetails user,
-      @PathVariable("uuid") String uuid, @Valid AbstractUpdatePublicationForm form)
-      throws ResponseStatusException {
+      @PathVariable("uuid") String uuid, @Valid AbstractUpdatePublicationForm form) {
     return this.abstractService.updatePublication(user, uuid, form);
   }
 

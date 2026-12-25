@@ -14,6 +14,7 @@ import org.springframework.web.servlet.DispatcherServlet;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import jp.neuroinf.abstracts.core.AppException;
 import jp.neuroinf.abstracts.core.RestErrorResponseBody;
 
 @Controller
@@ -34,6 +35,8 @@ public class CustomErrorController implements ErrorController {
     Exception exception = (Exception) request.getAttribute(DispatcherServlet.EXCEPTION_ATTRIBUTE);
     if (exception instanceof ResponseStatusException responseStatusException) {
       message = responseStatusException.getReason();
+    } else if (exception instanceof AppException) {
+      message = exception.getMessage();
     } else if (exception instanceof MethodArgumentNotValidException) {
       message = "Invalid form parameter(s)";
     }

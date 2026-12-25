@@ -76,6 +76,14 @@ public class ConferenceUpdateForm {
   @NotNull
   final Integer abstractMaxFigures;
 
+  public boolean hasLogoFile() {
+    return this.logoFile != null && !this.logoFile.isEmpty();
+  }
+
+  public boolean hasThumbnailFile() {
+    return this.thumbnailFile != null && !this.thumbnailFile.isEmpty();
+  }
+
   @Value
   public class TopicForm {
 
