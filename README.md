@@ -84,7 +84,8 @@ tests on H2 and on each supported version of MariaDB.
 
 The browser tests in `e2e` need Google Chrome and the application packaged with `./mvnw clean package`. They start it on
 port 8099 with an empty in-memory database and the accounts in `e2e/db`, and ignore `application.properties` in the
-working directory. The report is written to `target/e2e/report`.
+working directory. The report is written to `target/e2e/report`. With `E2E_IMAGE=<image>` they test a container image with
+Docker instead, and write to `target/e2e-image`.
 
 The profile `mariadb` needs Docker or Podman. Choose another version with `-Dtest.mariadb.version=12.3`, and add
 `-Dskip.npm -Dskip.installnodenpm` to skip the frontend build. For Podman without root:
@@ -104,8 +105,9 @@ changed. The scripts have to work for MariaDB, MySQL and H2, as the tests run th
 ### Updating dependencies
 
 Dependabot opens pull requests with updates of the direct dependencies once a month, see `.github/dependabot.yml`. GitHub
-Actions tests them like any other pull request. After an update of Biome, run `npx biome migrate --write`. These commands
-update the rest, or everything at once:
+Actions tests them like any other pull request, and merges minor and patch updates on its own when all tests pass. Merge
+major updates and updates of GitHub Actions by hand. If an update of the Maven wrapper fails at the line endings, run
+`git add --renormalize .` on its branch and commit. These commands update the rest, or everything at once:
 
 ```sh
 npx npm-check-updates -u  # raise the versions in package.json, with the targets in .ncurc.js
@@ -186,6 +188,41 @@ Check the production `application.properties` before starting a new version:
   `server.tomcat.remoteip.internal-proxies`.
 - `app.read-only=true` while the site should only show published information.
 - The directories of `app.path.banners` and `app.path.figures` are writable by the application.
+
+### Running with Docker
+
+GitHub Actions publishes the application as an image for `linux/amd64` with Java 21, without shell and package manager:
+
+| Tag of `ghcr.io/neuroinformatics/jnode-abstracts` | Content |
+| --- | --- |
+| `latest` | The newest commit on `main` that passed all tests. |
+| `<date>-<commit>` | The same image under a name that stays, to go back to it. |
+| `<version>` | A release, from the Git tag `v<version>`. |
+
+Every merge into `main` is published, so merge only what is ready for production. Every night, GitHub Actions also builds
+`latest` again if updates were merged automatically or the base image has changed. GitHub stops this check after 60 days
+without activity in the repository, until it is enabled again on the page "Actions".
+
+The container runs as the user 65532 and needs these mounts. It works with a read-only file system and without
+capabilities, if `/tmp` is a `tmpfs`:
+
+| Path in the container | Content |
+| --- | --- |
+| `/etc/abstracts/application.properties` | The settings, readable for the user 65532. See `deploy/application.properties.example`. |
+| `/var/lib/abstracts` | The directories `banners` and `figures`, writable for the user 65532. |
+
+Some settings differ from the example if the container has a network of its own:
+
+- Leave out `server.address`, as the application has to listen on the address of the container. Publish the port only for
+  the reverse proxy on the same host, e.g. `127.0.0.1:8080:8080`.
+- `localhost` is the container itself. Use the names of the other containers or hosts in `spring.datasource.url` and
+  `spring.mail.host`.
+
+Set Java options with the variable `JAVA_TOOL_OPTIONS`, e.g. `-Xmx1g`. A new image may contain changes of the database
+schema, which are applied when it starts and stay after going back to an older image. Back up the database before every
+update, also before automatic ones.
+
+To build the image from the working tree, run `./mvnw clean package` and `docker build -t abstracts .`.
 
 ### Running as a systemd service
 
