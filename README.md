@@ -22,8 +22,8 @@ follows the design of GCA-Web and took over its data.
 - JDK 17 or later
 - Node.js 26 and npm for frontend development. The Maven build downloads its own Node.js, so building the jar needs
   only the JDK.
-- MariaDB or MySQL for production and for development with real data. The tests run on MariaDB 10.11 and 12.3 for
-  every change, and were run on MySQL 8.4 for version 1.1.0.
+- MariaDB or MySQL for production and for development with real data. The tests run on MariaDB 12.3 for every
+  change, and were run on MariaDB 10.11 and MySQL 8.4 for version 1.1.0.
 
 ## Development
 
@@ -72,7 +72,7 @@ backend log instead of being sent.
 | Command | Purpose |
 | --- | --- |
 | `./mvnw test` | Run the backend tests against an in-memory database. They ignore `application.properties` in the working directory. |
-| `./mvnw test -Pmariadb` | Run the same tests on MariaDB 10.11 in a container, see below. |
+| `./mvnw test -Pmariadb` | Run the same tests on MariaDB 12.3 in a container, see below. |
 | `./mvnw spotless:apply` | Format the Java sources (profile in `eclipse-formatter.xml`). |
 | `./mvnw spotless:check` | Check the format of the Java sources. |
 | `npm run test:e2e` | Test the packaged application in a browser, see below. |
@@ -80,14 +80,14 @@ backend log instead of being sent.
 | `npm run format` | Fix the lint findings and format the frontend with Biome. |
 
 GitHub Actions runs the tests, the linting and the format checks for pull requests and for pushes to `main`. It runs the
-tests on H2 and on each supported version of MariaDB.
+tests on H2 and on MariaDB 12.3.
 
 The browser tests in `e2e` need Google Chrome and the application packaged with `./mvnw clean package`. They start it on
 port 8099 with an empty in-memory database and the accounts in `e2e/db`, and ignore `application.properties` in the
 working directory. The report is written to `target/e2e/report`. With `E2E_IMAGE=<image>` they test a container image with
 Docker instead, and write to `target/e2e-image`.
 
-The profile `mariadb` needs Docker or Podman. Choose another version with `-Dtest.mariadb.version=12.3`, and add
+The profile `mariadb` needs Docker or Podman. Choose another version with `-Dtest.mariadb.version=10.11`, and add
 `-Dskip.npm -Dskip.installnodenpm` to skip the frontend build. For Podman without root:
 
 ```sh

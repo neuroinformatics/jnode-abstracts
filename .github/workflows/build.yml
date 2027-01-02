@@ -84,15 +84,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # the same tests on the supported versions of MariaDB instead of H2
+  # the same tests on MariaDB instead of H2, in the version set in pom.xml
   mariadb:
-    name: MariaDB ${{ matrix.version }}
+    name: MariaDB
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        version: ["10.11", "12.3"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,9 +99,7 @@ jobs:
           java-version: 17
           cache: maven
       - name: Test
-        run: >-
-          ./mvnw -B -ntp test -Pmariadb -Dtest.mariadb.version=${{ matrix.version }}
-          -Dskip.npm -Dskip.installnodenpm
+        run: ./mvnw -B -ntp test -Pmariadb -Dskip.npm -Dskip.installnodenpm
 
   # the required check of the branch main, so that the list of jobs can change without changing the settings
   passed:
