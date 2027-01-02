@@ -1,0 +1,3 @@
+# only the packaged application, never local settings or data
+*
+!target/abstracts-*.jar

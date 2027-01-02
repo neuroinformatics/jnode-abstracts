@@ -1,0 +1,43 @@
+name: Refresh the image
+
+# Publishes a new image when nothing else does: updates that Dependabot merged on its own do not start the workflow
+# "Build" on main, and the base image changes without a commit.
+on:
+  schedule:
+    - cron: "17 17 * * *" # 02:17 in Japan
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  BASE_IMAGE: gcr.io/distroless/java21-debian13:nonroot
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      packages: read
+    steps:
+      - name: Build again if the image is not up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          labels=$(skopeo inspect --format '{{json .Labels}}' "docker://$IMAGE:latest")
+          reason=
+          if [ "$(jq -r '."org.opencontainers.image.revision"' <<< "$labels")" != "$GITHUB_SHA" ]; then
+            reason="main has changed"
+          else
+            base=$(skopeo inspect --format '{{.Digest}}' "docker://$BASE_IMAGE")
+            if [ "$(jq -r '."org.opencontainers.image.base.digest"' <<< "$labels")" != "$base" ]; then
+              reason="the base image has changed"
+            fi
+          fi
+          echo "${reason:-The image is up to date}" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$reason" ]; then
+            gh workflow run build.yml --ref main
+          fi
