@@ -1,4 +1,4 @@
-# systemd unit of the J-Node Abstract System, see "Running as a systemd service" in README.md.
+# systemd unit of the J-Node Abstract System, see "Deploying directly on a host" in deploy/README.md.
 # Change it for an installation with "systemctl edit abstracts" instead of editing this file.
 
 [Unit]

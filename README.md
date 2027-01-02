@@ -134,6 +134,8 @@ This builds the frontend into `src/main/resources/static` and packages everythin
 java -jar abstracts-<version>.jar
 ```
 
+To build a container image from the packaged application, run `docker build -t abstracts .`.
+
 ## Configuration
 
 Application settings:
@@ -155,169 +157,17 @@ Spring settings that matter in production:
 | Setting | Description |
 | --- | --- |
 | `spring.datasource.url`, `.username`, `.password` | Database connection. |
-| `spring.jpa.hibernate.ddl-auto=validate` | Checks on startup that the database schema fits the entities, see below. |
+| `spring.jpa.hibernate.ddl-auto=validate` | Checks on startup that the database schema fits the entities, see [Database](deploy/README.md#database). |
 | `spring.mail.host`, `.port`, `.username`, `.password` and `spring.mail.properties.*` | SMTP server. The host defaults to `localhost`. |
 | `server.servlet.session.cookie.secure=true` | Sends the session cookie over HTTPS only. |
-| `server.request.header.forwarded.strategy=web-server` | Takes the client address from the `X-Forwarded-For` header of a reverse proxy, see below. |
+| `server.request.header.forwarded.strategy=web-server` | Takes the client address from the `X-Forwarded-For` header of a reverse proxy, see [Settings](deploy/README.md#settings). |
 
 ## Deployment
 
-Flyway updates the database schema on startup with the scripts in `src/main/resources/db/migration` that have not been
-applied yet, and records them in the table `flyway_schema_history`. A database that Hibernate created before the scripts
-were introduced is taken to be at version 1, and is updated from there. Back up the database before deploying a new
-version.
+[deploy/README.md](deploy/README.md) describes how to deploy the application with Docker or directly on a host, what to
+check before starting a new version, and how to run it behind Apache httpd.
 
-With `spring.jpa.hibernate.ddl-auto=validate` the application does not start if the schema does not fit the entities.
-Replace the value `update` of earlier versions, as Hibernate would otherwise still change the schema on its own.
-
-When moving the database to another server, create it with the collation of its tables, for example with
-`CREATE DATABASE abstracts CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci`. The default differs between the versions of
-MariaDB, and new tables cannot refer to tables with another collation.
-
-Check the production `application.properties` before starting a new version:
-
-- `app.admins` is set, and every listed address has an account. Without it the site has no admins.
-- `app.url` is the public URL of the site.
-- `app.signing-key` is a random secret, for example from `openssl rand -hex 32`, so that the links to reset passwords and
-  confirm mail addresses still work after a restart. Several instances behind one address need the same key.
-- The `spring.mail.*` settings point to the SMTP server, and `app.mail.mock` is not `true`.
-- `server.servlet.session.cookie.secure=true` if the site is served over HTTPS.
-- `server.request.header.forwarded.strategy=web-server` if the site runs behind a reverse proxy that sets
-  `X-Forwarded-For`. Failed logins are limited by account and client address, and without the setting all clients share
-  the address of the proxy. The header is used only from proxies in private networks, see
-  `server.tomcat.remoteip.internal-proxies`.
-- `app.read-only=true` while the site should only show published information.
-- The directories of `app.path.banners` and `app.path.figures` are writable by the application.
-
-### Running with Docker
-
-GitHub Actions publishes the application as an image for `linux/amd64` with Java 21, without shell and package manager:
-
-| Tag of `ghcr.io/neuroinformatics/jnode-abstracts` | Content |
-| --- | --- |
-| `latest` | The newest commit on `main` that passed all tests. |
-| `<date>-<commit>` | The same image under a name that stays, to go back to it. |
-| `<version>` | A release, from the Git tag `v<version>`. |
-
-Every merge into `main` is published, so merge only what is ready for production. Every night, GitHub Actions also builds
-`latest` again if updates were merged automatically or the base image has changed. GitHub stops this check after 60 days
-without activity in the repository, until it is enabled again on the page "Actions".
-
-The container runs as the user 65532 and needs these mounts. It works with a read-only file system and without
-capabilities, if `/tmp` is a `tmpfs`:
-
-| Path in the container | Content |
-| --- | --- |
-| `/etc/abstracts/application.properties` | The settings, readable for the user 65532. See `deploy/application.properties.example`. |
-| `/var/lib/abstracts` | The directories `banners` and `figures`, writable for the user 65532. |
-
-Some settings differ from the example if the container has a network of its own:
-
-- Leave out `server.address`, as the application has to listen on the address of the container. Publish the port only for
-  the reverse proxy on the same host, e.g. `127.0.0.1:8080:8080`.
-- `localhost` is the container itself. Use the names of the other containers or hosts in `spring.datasource.url` and
-  `spring.mail.host`.
-
-Set Java options with the variable `JAVA_TOOL_OPTIONS`, e.g. `-Xmx1g`. A new image may contain changes of the database
-schema, which are applied when it starts and stay after going back to an older image. Back up the database before every
-update, also before automatic ones.
-
-To build the image from the working tree, run `./mvnw clean package` and `docker build -t abstracts .`.
-
-### Running as a systemd service
-
-`deploy/` contains templates of the unit and of the production settings. They fit RHEL and its rebuilds (AlmaLinux, Rocky
-Linux) from version 9 as well as Debian and Ubuntu, and use these places:
-
-| Path | Content |
-| --- | --- |
-| `/opt/abstracts/abstracts.jar` | The application. |
-| `/etc/abstracts/application.properties` | The settings, including passwords. |
-| `/var/lib/abstracts` | The directories `banners` and `figures`. |
-
-Install Java 17 or later as root. RHEL 10 has only Java 21, which RHEL 9 has, too:
-
-```sh
-# RHEL, AlmaLinux, Rocky Linux
-dnf install java-21-openjdk-headless
-# Debian, Ubuntu (Debian 12: openjdk-17-jre-headless)
-apt install openjdk-21-jre-headless
-
-java -version  # if it shows an older version, choose the new one with "alternatives --config java"
-               # (Debian, Ubuntu: "update-alternatives --config java")
-```
-
-Install the service as root:
-
-```sh
-useradd --system --home-dir /var/lib/abstracts --shell /usr/sbin/nologin abstracts
-install -d /opt/abstracts /etc/abstracts
-install -m 644 target/abstracts-<version>.jar /opt/abstracts/abstracts.jar
-install -m 640 -g abstracts deploy/application.properties.example /etc/abstracts/application.properties
-install -m 644 deploy/abstracts.service /etc/systemd/system/abstracts.service
-```
-
-Edit `/etc/abstracts/application.properties`. When moving an existing installation, stop it and copy its files:
-
-```sh
-install -d -m 750 -o abstracts -g abstracts /var/lib/abstracts
-cp -r <old directory>/banners <old directory>/figures /var/lib/abstracts/
-chown -R abstracts:abstracts /var/lib/abstracts
-```
-
-Then start the service and follow its log:
-
-```sh
-systemctl daemon-reload
-systemctl enable --now abstracts
-journalctl -u abstracts -f
-```
-
-To deploy a new version, back up the database, stop the service, replace the jar and start the service again. Do not
-replace the jar while the application is running. Set Java options or other changes of the unit with
-`systemctl edit abstracts`, for example `Environment=JAVA_OPTS=-Xmx1g` in the section `[Service]`.
-
-### Running behind Apache httpd
-
-`deploy/httpd-abstracts.conf` is a template for Apache httpd 2.4 on the same host. It redirects HTTP to HTTPS and
-forwards the requests to the application on port 8080. It fits the settings in `deploy/application.properties.example`.
-
-Set the host name and the certificate files in the copy of the template before checking and loading it.
-
-On RHEL, AlmaLinux and Rocky Linux:
-
-```sh
-dnf install httpd mod_ssl
-install -m 644 deploy/httpd-abstracts.conf /etc/httpd/conf.d/abstracts.conf
-# edit /etc/httpd/conf.d/abstracts.conf
-
-# SELinux: allow httpd to connect to the application, and label certificate files moved from elsewhere
-setsebool -P httpd_can_network_connect on
-restorecon -Rv /etc/pki/tls
-
-# firewalld: open HTTP and HTTPS, but not the port of the application
-firewall-cmd --permanent --add-service=http --add-service=https
-firewall-cmd --reload
-
-apachectl configtest
-systemctl enable --now httpd
-systemctl reload httpd
-```
-
-On Debian and Ubuntu, where certificates are usually in `/etc/ssl/certs` and `/etc/ssl/private`:
-
-```sh
-apt install apache2
-install -m 644 deploy/httpd-abstracts.conf /etc/apache2/sites-available/abstracts.conf
-# edit /etc/apache2/sites-available/abstracts.conf
-
-a2enmod ssl proxy proxy_http headers
-a2ensite abstracts
-apachectl configtest
-systemctl restart apache2
-```
-
-### Times
+## Times
 
 Times are stored without time zone. Conference dates and schedules are local times of the venue and are shown as
 they are. Timestamps such as modification times are recorded in UTC, as the application runs in UTC, and are shown
@@ -338,6 +188,7 @@ frontend/src
   api/          API clients
   entities/     types of the API data
 e2e/            browser tests of the packaged application
+deploy/         deployment guide and templates
 scripts/        build helpers, e.g. copying MathJax so that the site serves it itself
 ```
 

@@ -1,5 +1,5 @@
 # Production settings, installed as /etc/abstracts/application.properties.
-# The file contains passwords: owner root, group abstracts, mode 0640.
+# The file contains passwords: owner root, group of the user of the application, mode 0640.
 
 # - site
 app.url=https://abstracts.example.com
@@ -20,6 +20,7 @@ spring.datasource.password=CHANGE_ME
 spring.jpa.hibernate.ddl-auto=validate
 
 # - HTTP, behind a reverse proxy on the same host that serves HTTPS and sets X-Forwarded-For
+# remove server.address in a container
 server.address=127.0.0.1
 server.port=8080
 server.servlet.session.cookie.secure=true
