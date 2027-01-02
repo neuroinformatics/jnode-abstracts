@@ -95,8 +95,6 @@ export DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock
 export TESTCONTAINERS_RYUK_DISABLED=true
 ```
 
-VS Code formats Java files on save with the same Eclipse profile and the frontend with Biome (see `.vscode`).
-
 ### Changing the database schema
 
 When an entity changes, add a script such as `src/main/resources/db/migration/V3__add_column.sql` with the matching
