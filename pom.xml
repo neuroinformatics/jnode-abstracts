@@ -274,8 +274,8 @@
 		<profile>
 			<id>mariadb</id>
 			<properties>
-				<!-- tag of the image; mariadb.version is the version of the JDBC driver -->
-				<test.mariadb.version>10.11</test.mariadb.version>
+				<!-- tag of the image, the version in production; mariadb.version is the version of the JDBC driver -->
+				<test.mariadb.version>12.3</test.mariadb.version>
 			</properties>
 			<dependencies>
 				<dependency>
