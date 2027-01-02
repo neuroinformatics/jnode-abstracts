@@ -1,0 +1,28 @@
+name: Merge updates of Dependabot
+
+# Minor and patch updates are merged as soon as the required checks succeed. Needs "Allow auto-merge" in the settings of
+# the repository.
+on: pull_request
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: dependabot/fetch-metadata@v3
+        id: metadata
+      # not for GitHub Actions, as the token of a workflow must not change workflows
+      - name: Merge after the checks
+        if: >-
+          contains(fromJSON('["version-update:semver-minor", "version-update:semver-patch"]'), steps.metadata.outputs.update-type)
+          && steps.metadata.outputs.package-ecosystem != 'github_actions'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --merge "$PR_URL"

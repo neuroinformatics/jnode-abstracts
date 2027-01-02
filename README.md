@@ -105,8 +105,9 @@ changed. The scripts have to work for MariaDB, MySQL and H2, as the tests run th
 ### Updating dependencies
 
 Dependabot opens pull requests with updates of the direct dependencies once a month, see `.github/dependabot.yml`. GitHub
-Actions tests them like any other pull request. After an update of Biome, run `npx biome migrate --write`. These commands
-update the rest, or everything at once:
+Actions tests them like any other pull request, and merges minor and patch updates on its own when all tests pass. Merge
+major updates and updates of GitHub Actions by hand. If an update of the Maven wrapper fails at the line endings, run
+`git add --renormalize .` on its branch and commit. These commands update the rest, or everything at once:
 
 ```sh
 npx npm-check-updates -u  # raise the versions in package.json, with the targets in .ncurc.js
